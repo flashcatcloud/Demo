@@ -20,7 +20,7 @@
   - `Operator`（Deployment，可选）：节点删除后自动清理 Flashcat 残留设备
 - **部署方式**：OCI 在线部署 / 离线部署 / values 文件部署
 - **Chart 仓库**：`oci://registry.flashcat.cloud/public/charts/categraf:0.2.x`
-  - 生产版本 `0.2.3`（`latest` 指向它，2026-11-16 发布）；上一版 `0.2.2` 保留可回退
+  - 生产版本 `0.2.4`（`latest` 指向它，2026-11-27 发布）；上一版 `0.2.3` 保留可回退
   - 版本号规则见 [`docs/附录/发布Chart到仓库.md`](docs/附录/发布Chart到仓库.md)
 
 ### 1.2 K8S 日志采集（节点和容器日志）

@@ -203,6 +203,10 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
         - name: HOSTIP
           valueFrom:
             fieldRef:
@@ -253,6 +257,8 @@ spec:
         - mountPath: /var/lib/categraf/ibex
           name: ibex-host-meta
         {{- end }}
+        - mountPath: {{ .Values.nodeCategraf.runPath | quote }}
+          name: categraf-run
         - mountPath: /var/run/utmp
           name: hostroutmp
           readOnly: true
@@ -301,6 +307,10 @@ spec:
           type: DirectoryOrCreate
         name: ibex-host-meta
       {{- end }}
+      - hostPath:
+          path: {{ .Values.nodeCategraf.runHostPath | default .Values.nodeCategraf.runPath | quote }}
+          type: DirectoryOrCreate
+        name: categraf-run
       - hostPath:
           path: /
         name: hostrofs

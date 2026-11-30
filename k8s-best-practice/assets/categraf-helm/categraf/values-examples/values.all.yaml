@@ -57,10 +57,10 @@ operator:
       cpu: 500m
       memory: 256Mi
   # env:
-  #   defaultWaitDuration: "4h"            # 节点下线到删除设备的观察期
+  #   defaultWaitDuration: "0s"            # 节点删除到清理的观察期；0s 表示不等待观察期
   #   heartbeatInterval: "10s"             # categraf 心跳间隔（用于判断心跳是否已停）
   #   heartbeatStopFactor: "3"             # 心跳停止判定倍数：now - lastHeartbeat > interval × factor
-  #   reconcileInterval: "5m"              # 定时扫描周期
+  #   reconcileInterval: "30s"             # 定时扫描周期；越小清理越快，API 调用越多
   #   maxNodeStaleDuration: "168h"         # 失联节点（NotReady/Unknown）兜底清理阈值，设 "0" 关闭
   #   flashcatAddr: ""                     # Flashcat 服务地址，留空则取 categraf.serverAddr
   # 卸载 chart 时清理 Flashcat 资源的开关（默认开启；需要保留设备时改为 false）
@@ -77,8 +77,12 @@ nodeCategraf:
   # 是否安装 Node Agent
   enabled: true
   # DaemonSet 名称由 Release 决定（<release>），并自动同步给 operator
-  # 镜像地址（内网部署时改为你的镜像仓库，如 <mirror>/categraf_ent:servicemap-v0.5.45）
-  image: registry.flashcat.cloud/public/categraf_ent:servicemap-v0.5.45
+  # 镜像地址（内网部署时改为你的镜像仓库，如 <mirror>/categraf_ent:servicemap-v0.5.52）
+  image: registry.flashcat.cloud/public/categraf_ent:servicemap-v0.5.52
+  # 容器内 offset 路径（镜像默认，不要改）
+  runPath: /opt/categraf/run
+  # 宿主机 offset 持久化目录，避免和宿主机二进制冲突
+  runHostPath: /opt/categraf/k8s-run
   # --- 可选高级配置（默认如下，一般保持默认即可）---
   # pullPolicy: IfNotPresent
   # resources:
@@ -133,8 +137,8 @@ nodeCategraf:
 ksmCategraf:
   # 是否安装 ksmCategraf
   enabled: true
-  # 镜像地址（内网部署时改为你的镜像仓库，如 <mirror>/categraf_ent:v0.5.45）
-  image: registry.flashcat.cloud/public/categraf_ent:v0.5.45
+  # 镜像地址（内网部署时改为你的镜像仓库，如 <mirror>/categraf_ent:v0.5.52）
+  image: registry.flashcat.cloud/public/categraf_ent:v0.5.52
   # --- 可选高级配置（默认如下，一般保持默认即可）---
   # pullPolicy: IfNotPresent
   # replicas: 1

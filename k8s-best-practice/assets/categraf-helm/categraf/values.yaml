@@ -62,10 +62,12 @@ operator:
       cpu: 500m
       memory: 256Mi
   env:
-    defaultWaitDuration: "4h"
+    # 节点删除到进入清理的观察期；0s 表示不等待观察期（仍会等待心跳停止）
+    defaultWaitDuration: "0s"
     heartbeatInterval: "10s"
     heartbeatStopFactor: "3"
-    reconcileInterval: "5m"
+    # 定时扫描周期；缩短以便删除后尽快清理，过小会增加 Flashcat API 调用
+    reconcileInterval: "30s"
     maxNodeStaleDuration: "168h"
     flashcatAddr: ""
   userToken: ""
@@ -99,7 +101,7 @@ kubeStateMetrics:
 # ---------------------------------------------------------------------------
 ksmCategraf:
   enabled: true
-  image: registry.flashcat.cloud/public/categraf_ent:v0.5.45
+  image: registry.flashcat.cloud/public/categraf_ent:v0.5.52
   pullPolicy: IfNotPresent
   replicas: 1
   # 资源参考：中型集群（50~200 节点）默认值，大集群请调大
@@ -122,12 +124,16 @@ ksmCategraf:
 nodeCategraf:
   enabled: true
   # DaemonSet 名称由 Release 决定（<release>），并自动同步给 operator
-  # 上报标识(ident)：nodeName = K8s 节点名（默认，推荐；如需 servicemap 采集请保持此项，ident 必须为节点名）
+  # 上报标识(ident)：nodeName = K8s 节点名（默认，推荐）；hostname/自定义也可。servicemap 0.5.52 实测不依赖 ident
   #   hostname = 宿主机 hostname；
   #   或自定义模板，如 "${cluster}-$hostname"（支持 ${cluster} ${nodeName} $hostname $ip；servicemap 场景勿加前缀）
   hostname: nodeName
-  image: registry.flashcat.cloud/public/categraf_ent:servicemap-v0.5.45
+  image: registry.flashcat.cloud/public/categraf_ent:servicemap-v0.5.52
   pullPolicy: IfNotPresent
+  # 容器内 offset 路径；Categraf 镜像默认写 /opt/categraf/run，通常不要改
+  runPath: "/opt/categraf/run"
+  # 宿主机 offset 持久化目录；与宿主机二进制的 /opt/categraf/run 隔离
+  runHostPath: "/opt/categraf/k8s-run"
   # 资源参考：中型集群重节点默认值，按节点容器数调整
   resources:
     requests:

@@ -1,7 +1,7 @@
 # K8s 接入 Categraf · 前端开发说明
 
 > 对应 Demo：[`K8s接入Categraf-页面demo.html`](./K8s接入Categraf-页面demo.html)（单文件、零依赖，浏览器直接打开）
-> Chart 基线 `0.2.3`｜appVersion `0.5.45`
+> Chart 基线 `0.2.4`｜appVersion `0.5.52`
 > Demo 里的 values、命令、资源名都来自真实渲染，可直接当契约用。
 
 ---
@@ -43,7 +43,7 @@
 {
   online: true,              // 在线/离线
   syncTool: "docker",        // 离线物料：docker | skopeo
-  chartPath: "./categraf-0.2.3.tgz",
+  chartPath: "./categraf-0.2.4.tgz",
   regPrefix: "harbor.internal/flashcat",
   cluster: "prod-k8s-01",
   ns: "flashcat",
@@ -52,7 +52,7 @@
   addr: "http://flashcat.internal:19000",
   interval: "15",
   opToken: "",
-  imgVer: "0.5.45", ksmVer: "2.19.1", opVer: "0.0.7",
+  imgVer: "0.5.52", ksmVer: "2.19.1", opVer: "0.0.7",
   ds: true, sts: true,        // 采集模式（多选，至少一个）
   step: 1,
   opt: { /* 见 3.2 */ },
@@ -96,7 +96,7 @@
 | labels | 设备自定义标签 | 关 | 全部 | `categraf.customLabels`（key/value 多行） |
 | ident | 设备标识 | 节点名 | 有 ds | `nodeCategraf.hostname` |
 | remoteWrite | 写入认证 | user001 / 空 | 有 sts | `categraf.remoteWriteUser/Password` |
-| imgVer / ksmVer / opVer | 镜像版本 | 0.5.45 / 2.19.1 / 0.0.7 | 对应组件启用时 | `*.image` |
+| imgVer / ksmVer / opVer | 镜像版本 | 0.5.52 / 2.19.1 / 0.0.7 | 对应组件启用时 | `*.image` |
 | req*/lim*/ksm*/ks* | 资源规格三组输入 | 见 4.3 | 对应容器启用时 | `nodeCategraf.resources` / `ksmCategraf.resources` / `kubeStateMetrics.resources` |
 | batch | 写入批量 | 默认 | 全部 | `categraf.writer.batch` |
 | split | 指标抓取间隔 | 关 | 有 sts | `categraf.prometheus.scrapeInterval` |
@@ -145,7 +145,7 @@ kubeProxy: enabled（有 ds 时写）
 
 | 场景 | 命令来源 |
 |---|---|
-| 在线安装 | `helm upgrade --install categraf oci://.../categraf --version 0.2.3 -n <ns> -f values.yaml` |
+| 在线安装 | `helm upgrade --install categraf oci://.../categraf --version 0.2.4 -n <ns> -f values.yaml` |
 | 离线安装 | `helm upgrade --install categraf <chartPath> -n <ns> -f values.yaml` |
 | 滚动检查 | 按模式拼 `rollout status ds/categraf`、`rollout status sts/categraf-ksm` |
 | 升级 | 备份 values → upgrade → rollout → rollback |
@@ -218,4 +218,4 @@ kubeProxy: enabled（有 ds 时写）
 5. 切离线 → 出现两个物料字段、values 全部带前缀、同步镜像条数与所选模式一致
 6. 只勾 DaemonSet → values 里 KSM 相关全部 `false`，命令只有 ds 的 rollout
 7. 开启「按自定义规则采集」并粘贴整段 `appMetrics:` → values 里是合法 list
-8. 第三页：在线用 OCI + `--version 0.2.3`、离线用包路径；卸载块含 `--no-hooks`
+8. 第三页：在线用 OCI + `--version 0.2.4`、离线用包路径；卸载块含 `--no-hooks`

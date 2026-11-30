@@ -26,6 +26,28 @@ kubeVersion: ">=1.19.0-0 <1.38.0-0"
 | KSM Agent | StatefulSet | 采集 KSM 指标并写入 Flashcat / Nightingale |
 | Operator | Deployment | 清理已删除节点在 Flashcat 上的残留设备 |
 
+## 节点清理时机
+
+Operator 默认 `DEFAULT_WAIT_DURATION=0s`、`RECONCILE_INTERVAL=30s`：
+
+- Node 对象被删除后，下一轮扫描会给设备打 `categraf_node_gone` 标签并进入清理队列；
+- 清理前仍会等待心跳停止（`HEARTBEAT_INTERVAL × HEARTBEAT_STOP_FACTOR`，默认 30s），避免设备重新注册；
+- 因此实际清理通常在 30–60 秒内完成，不是删除瞬间；
+- NotReady/Unknown 节点的兜底清理仍由 `MAX_NODE_STALE_DURATION=168h` 控制。
+
+## 日志 offset 持久化
+
+Node Agent 的 logs 插件默认把文件采集 offset 写到 `/opt/categraf/run/registry.json`（`conf/logs.toml` 的 `run_path`）。如果该目录只存在容器可写层，Pod 重建或节点重启后 offset 会丢失，日志可能被重复采集。
+
+Chart 把宿主机目录以 `hostPath`（`DirectoryOrCreate`）挂载到容器内的 `/opt/categraf/run`，两个路径分开配置：
+
+- `nodeCategraf.runPath`：容器内路径，保持 `/opt/categraf/run`（镜像 `conf/logs.toml` 的 `run_path`，不要单独改）。
+- `nodeCategraf.runHostPath`：宿主机路径，默认 `/opt/categraf/k8s-run`，与宿主机二进制的 `/opt/categraf/run` 隔离。
+
+每个节点各自保存自己的 offset，不需要共享存储。`registry.json` 是单个文件，由 auditor 定期重写；条目 TTL 23 小时。
+
+注意：auditor 的 entry TTL 是 23 小时，日志文件长时间无新写入时 offset 仍可能被清理；日志轮转/inode 变化也可能导致重新读取。持久化能覆盖节点重启和 Pod 重建，但不等于严格的 exactly-once。
+
 ## 前置条件
 
 - Kubernetes `>=1.19.0-0 <1.38.0-0`

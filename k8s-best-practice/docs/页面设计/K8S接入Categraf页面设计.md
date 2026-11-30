@@ -1,8 +1,8 @@
 # K8s 接入 Categraf 页面设计
 
-> 适用 Chart `categraf-0.2.3`｜appVersion `0.5.45`｜2026-11-16
-> 事实来源：`categraf-0.2.3.tgz` 的 `values.yaml` / `templates`、`docs/01-k8s-base/K8S指标监控.md`、`categraf-operator/README.md`、`docs/附录/发布Chart到仓库.md`
-> 本文出现的三段 values（DS 单模式 / STS 单模式 / 组合态）已用 `helm template categraf-0.2.3` 实测渲染通过；资源名取自渲染结果，非推测。
+> 适用 Chart `categraf-0.2.4`｜appVersion `0.5.52`｜2026-11-27
+> 事实来源：`categraf-0.2.4.tgz` 的 `values.yaml` / `templates`、`docs/01-k8s-base/K8S指标监控.md`、`categraf-operator/README.md`、`docs/附录/发布Chart到仓库.md`
+> 本文出现的三段 values（DS 单模式 / STS 单模式 / 组合态）已用 `helm template categraf-0.2.4` 实测渲染通过；资源名取自渲染结果，非推测。
 
 ---
 
@@ -58,7 +58,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────┐
-│ 接入 Kubernetes                                    Chart 0.2.3 · Categraf 0.5.45│
+│ 接入 Kubernetes                                    Chart 0.2.4 · Categraf 0.5.52│
 │ [节点采集 DaemonSet] [集群与应用 StatefulSet] [两者都要（推荐）]                │
 ├──────────────────┬─────────────────────────────────────────────────────────────┤
 │ 左侧：变量面板    │ 右侧：8 节内容流（每节可折叠、可复制）                       │
@@ -114,7 +114,7 @@
 | 4 | `RELEASE_NAME` Release 名 | 输入框 | `categraf` | 是 | helm 位置参数 |
 | 5 | `ENV` 环境 | 下拉 prod/test/dev | `prod` | 否 | `categraf.env` |
 | 6 | `GID` 业务组 | 下拉业务组（可空） | 空 | 否 | `categraf.heartbeatGid` |
-| 7 | `CHART_VERSION` 版本 | 下拉（仅 GA） | `0.2.3` | 是 | helm `--version` |
+| 7 | `CHART_VERSION` 版本 | 下拉（仅 GA） | `0.2.4` | 是 | helm `--version` |
 | 8 | `REGISTRY_PREFIX` 镜像前缀 | 输入框（离线场景改） | `registry.flashcat.cloud/public` | 是 | `*.image` 四处置换 |
 | 9 | `USER_TOKEN` API Token | 密码框 | 空 | 否（开 operator 则必填） | `operator.userToken` |
 | 10 | `INTERVAL` 采集间隔 | 数字 | `15` | 否 | `categraf.config.interval` |
@@ -181,9 +181,9 @@ args: ["-configs", "/opt/categraf/conf"]
 
 | 依赖 | 版本 | 形态 | 页面给什么 |
 |---|---|---|---|
-| `categraf` Helm Chart | `0.2.3` | OCI `oci://registry.flashcat.cloud/public/charts/categraf` | 复制命令 + 离线 `.tgz` 下载 |
-| Node Agent 镜像 | `categraf_ent:servicemap-v0.5.45` | 容器镜像 | 内网仓库前缀替换 |
-| KSM Agent 镜像 | `categraf_ent:v0.5.45` | 容器镜像 | 仅"两者都要"时出现 |
+| `categraf` Helm Chart | `0.2.4` | OCI `oci://registry.flashcat.cloud/public/charts/categraf` | 复制命令 + 离线 `.tgz` 下载 |
+| Node Agent 镜像 | `categraf_ent:servicemap-v0.5.52` | 容器镜像 | 内网仓库前缀替换 |
+| KSM Agent 镜像 | `categraf_ent:v0.5.52` | 容器镜像 | 仅"两者都要"时出现 |
 | kube-state-metrics | `kube-state-metrics:v2.19.1` | 容器镜像 | 仅"两者都要"时出现 |
 | categraf-operator | `categraf-operator:0.0.7` | 容器镜像 | 仅开启 Operator 时出现 |
 | Helm | ≥ 3（4.2.3 已验模板渲染） | 客户端 | 环境要求一节引用 |
@@ -191,11 +191,11 @@ args: ["-configs", "/opt/categraf/conf"]
 | 宿主机能力 | `hostNetwork` / `hostPID` / `privileged` / hostPath `/`（只读） | 节点级 | 环境要求一节引用 |
 
 > 【页面文案】
-> **依赖说明**：所需 Chart 与镜像已随 Flashcat 离线包（`flashcat-offline-bundle`）一并打包，可在内网直接导入，无需访问公网。历史版本请到 [官网下载页](https://flashcat.cloud/download) 获取；页面默认给出当前稳定版 `0.2.3`。
+> **依赖说明**：所需 Chart 与镜像已随 Flashcat 离线包（`flashcat-offline-bundle`）一并打包，可在内网直接导入，无需访问公网。历史版本请到 [官网下载页](https://flashcat.cloud/download) 获取；页面默认给出当前稳定版 `0.2.4`。
 
 **关于 latest（页面必须写清的一行）**：
 
-> 【页面文案】页面展示的版本号是**具体版本**（如 `0.2.3`）；镜像与 Chart 若使用 `latest` 标签，启动后请以实际版本为准：Chart 看 `helm list`/`helm show chart`，Categraf 看 `categraf --version` 或设备详情。
+> 【页面文案】页面展示的版本号是**具体版本**（如 `0.2.4`）；镜像与 Chart 若使用 `latest` 标签，启动后请以实际版本为准：Chart 看 `helm list`/`helm show chart`，Categraf 看 `categraf --version` 或设备详情。
 
 **验收信号**：不适用（本节是清单，不打勾）。但提供 `一键检测` 按钮：在用户粘贴集群 kubeconfig 的场景不可行，改为给命令 `kubectl version --short && helm version --short`，让用户自证。
 
@@ -381,7 +381,7 @@ dial_timeout = 2500
 # ① 安装（在线）
 helm upgrade --install categraf \
   oci://registry.flashcat.cloud/public/charts/categraf \
-  --version 0.2.3 \
+  --version 0.2.4 \
   -n flashcat --create-namespace \
   -f my-values.yaml
 
@@ -505,7 +505,7 @@ operator:
 | 3 | **开启 kubelet 采集** | `nodeCategraf.inputs.cadvisor: true`（默认已开），采 `/metrics/cadvisor` 与 `/metrics` | 需要 kubelet 10250 可达（`hostNetwork` + SA Token） |
 | 4 | **关闭 kubelet 采集** | `cadvisor: false` | 容器指标消失，KSM 仍在 |
 | 5 | **自动注册到某个业务组** | `categraf.heartbeatGid: "<GID>"` | 设备心跳自动归组；控制台仍可手动移组 |
-| 6 | **缩容/节点删除后自动删设备** | Operator（默认开）：Node 删除事件 → 打 `categraf_node_gone` 标签 → 等观察期（chart 默认 4h）→ 校验心跳停止 + ident 唯一 → 删设备。另有全量 reconcile（5m）与失联节点兜底（7 天） | 观察期内设备仍显示；机器被直接销毁但 Node 对象残留时由 `MAX_NODE_STALE_DURATION` 兜底 |
+| 6 | **缩容/节点删除后自动删设备** | Operator（默认开）：Node 删除事件 → 打 `categraf_node_gone` 标签 → 进入清理队列（chart 默认观察期 0s、扫描周期 30s）→ 校验心跳停止 + ident 唯一 → 删设备。另有失联节点兜底（7 天） | 心跳停止前的短暂窗口内设备仍显示；机器被直接销毁但 Node 对象残留时由 `MAX_NODE_STALE_DURATION` 兜底 |
 | 7 | **关闭 Operator** | `operator.enabled: false` | 节点缩容后的残留设备需手工清理 |
 | 8 | **多 Release 并存**（如分环境两套） | 每个 Release 用不同 `clusterName` + 不同 `-n`/Release 名 | `clusterName` 重复会导致设备互串、operator 清理误伤 |
 | 9 | **不支持 Windows 节点** | — | Windows 节点上 DS Pod 会失败；需要 Windows 容器监控请走容器日志/其他方案 |
@@ -564,8 +564,8 @@ operator:
 
 | 依赖 | 版本 | 形态 | 说明 |
 |---|---|---|---|
-| `categraf` Helm Chart | `0.2.3` | OCI / `.tgz` | 同 4.1 |
-| KSM Agent 镜像 | `categraf_ent:v0.5.45` | 容器镜像 | 与 DS 镜像**不同**（DS 用 `servicemap-v0.5.45`），页面必须分别展示 |
+| `categraf` Helm Chart | `0.2.4` | OCI / `.tgz` | 同 4.1 |
+| KSM Agent 镜像 | `categraf_ent:v0.5.52` | 容器镜像 | 与 DS 镜像**不同**（DS 用 `servicemap-v0.5.52`），页面必须分别展示 |
 | kube-state-metrics | `kube-state-metrics:v2.19.1` | 容器镜像 | `kubeStateMetrics.enabled: true` 时部署 |
 | categraf-operator | `categraf-operator:0.0.7` | 容器镜像 | 仅卸载清理用，可选 |
 | 集群级 RBAC | ClusterRole/ClusterRoleBinding | 清单内置 | list/watch `pods`、`services`、`endpoints`、`nodes` |
@@ -803,7 +803,7 @@ remote_write:
 # ① 安装
 helm upgrade --install categraf \
   oci://registry.flashcat.cloud/public/charts/categraf \
-  --version 0.2.3 \
+  --version 0.2.4 \
   -n flashcat --create-namespace \
   -f my-values.yaml
 
@@ -988,7 +988,7 @@ kubectl -n flashcat get deploy categraf-kube-state-metrics categraf-operator
 ### 7.2 二进制的 `latest`：保留，且必须显示真实版本
 
 - `latest` 只是**下载文件名**，启动后的真实版本要用 `categraf --version`（或在设备详情看版本）。
-- 若页面同时展示"二进制下载"，必须成对展示：`latest（当前 = v0.5.45）`，否则客户拿到 `latest` 无法定位版本。
+- 若页面同时展示"二进制下载"，必须成对展示：`latest（当前 = v0.5.52）`，否则客户拿到 `latest` 无法定位版本。
 
 ### 7.3 Helm 的 `latest`：有必要，但只在仓库侧，不进页面命令
 
@@ -1001,12 +1001,12 @@ kubectl -n flashcat get deploy categraf-kube-state-metrics categraf-operator
 | 没有 `latest`，`helm pull` 首次体验会失败 | Helm 的 OCI 拉取在不写 `--version` 时默认取 `latest` 标签；没有该标签会直接报错 | 保留有实际价值 |
 | `latest` 会漂移，不可复现 | 同一页面文案在不同时间装出不同 Chart；`helm get manifest` 无法回溯到底装了什么 | 所以**命令里禁止出现 latest**，页面/文档/工单必须写死版本 |
 | `latest` 可能指向测试版 | 已用 `publish-chart.sh` 约束：预发布版本（含 `-`）**永不打 latest**，latest 只指向 GA | 风险已收敛；页面也不必再解释 |
-| 需要靠 latest 表达"真实版本" | **不需要**：Chart 自带 `version`（0.2.2）+ `appVersion`（0.5.45），`helm show chart` 即可拿到；二进制才需要"latest 文件名 + 启动后真实版本"这层映射 | Helm 与二进制的语义不同：**Chart 的 latest 只是别名，二进制的 latest 需要运行时探测** |
+| 需要靠 latest 表达"真实版本" | **不需要**：Chart 自带 `version`（0.2.2）+ `appVersion`（0.5.52），`helm show chart` 即可拿到；二进制才需要"latest 文件名 + 启动后真实版本"这层映射 | Helm 与二进制的语义不同：**Chart 的 latest 只是别名，二进制的 latest 需要运行时探测** |
 | 客户内网仓库也打 latest | 会把"Chart 版本"和"镜像版本"解耦，出错难定位 | Chart 已把镜像 tag 写死在 values（不带 latest），内网只需改前缀；页面在离线分支明确"不要用 latest 镜像" |
 
 **页面呈现**（三条，缺一不可）：
 
-1. 版本徽标固定显示 `Chart 0.2.3 · Categraf 0.5.45`，悬浮显示：`latest 当前指向 0.2.2`（数据来自 `helm show chart` 抓取，缓存）。
+1. 版本徽标固定显示 `Chart 0.2.4 · Categraf 0.5.52`，悬浮显示：`latest 当前指向 0.2.2`（数据来自 `helm show chart` 抓取，缓存）。
 2. 所有命令块写 `--version {{chartVersion}}`，不出现 `latest`。
 3. 版本下拉只列 GA 版本（`0.2.2`、`0.2.1`），RC 版本不出现；"获取最新版本"入口单独一个小链接，文字写明"会随发布变化"。
 
@@ -1127,7 +1127,7 @@ kubectl -n flashcat get deploy categraf-kube-state-metrics categraf-operator
 
 两个容易错的细节：
 
-1. **节点镜像与集群镜像 tag 不同**：`categraf_ent:servicemap-v0.5.45`（节点，含拓扑）vs `categraf_ent:v0.5.45`（集群）。
+1. **节点镜像与集群镜像 tag 不同**：`categraf_ent:servicemap-v0.5.52`（节点，含拓扑）vs `categraf_ent:v0.5.52`（集群）。
 2. **kube-state-metrics 多一层目录**：`<前缀>/kube-state-metrics/kube-state-metrics:v2.19.1`，拍平会拉不到。
 
 页面交互上，离线时展开「Chart 包地址」「镜像仓库前缀」两个字段并纳入必填校验；在线时收起且不参与校验，避免用户被无关字段干扰。

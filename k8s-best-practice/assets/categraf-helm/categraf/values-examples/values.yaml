@@ -58,7 +58,7 @@ operator:
 nodeCategraf:
   enabled: true
   # 镜像地址（内网/离线部署时改为你的镜像仓库）
-  image: registry.flashcat.cloud/public/categraf_ent:servicemap-v0.5.45
+  image: registry.flashcat.cloud/public/categraf_ent:servicemap-v0.5.52
   # 上报 ident：nodeName = K8s 节点名（默认，推荐）
   #   如需 servicemap 采集，请保持 hostname: nodeName（ident 必须为节点名，勿加集群前缀）
   #   多集群共享同一 Flashcat 且不需要 servicemap 时，可改为 "${cluster}-${nodeName}" 避免同名冲突
@@ -70,7 +70,7 @@ nodeCategraf:
 ksmCategraf:
   enabled: true
   # 镜像地址（内网/离线部署时改为你的镜像仓库）
-  image: registry.flashcat.cloud/public/categraf_ent:v0.5.45
+  image: registry.flashcat.cloud/public/categraf_ent:v0.5.52
   jobs:
     kubeStateMetrics: true
 

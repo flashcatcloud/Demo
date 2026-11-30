@@ -1,0 +1,2383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kubernetes 接入 Categraf · 安装与配置</title>
+<style>
+:root{
+  --bg:#f6f6f9;
+  --card:#ffffff;
+  --ink:#1f2329;
+  --ink-2:#3d4450;
+  --sub:#6f7680;
+  --muted:#98a0aa;
+  --line:#e9eaef;
+  --line-2:#f1f2f6;
+  --accent:#7c3aed;
+  --accent-2:#6d28d9;
+  --accent-soft:#f6f1ff;
+  --accent-line:#dccbff;
+  --green:#128a4b;
+  --green-soft:#eaf8ef;
+  --amber:#92610a;
+  --amber-soft:#fffaeb;
+  --shadow:0 1px 2px rgba(16,24,40,.04);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+[hidden]{display:none!important}
+::selection{background:#e9ddff}
+button:focus-visible,a:focus-visible{outline:2px solid #b794f6;outline-offset:2px}
+
+.page{max-width:1400px;margin:0 auto;padding:50px 32px 52px}
+
+/* ---------- 接入对象 ---------- */
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:13px}
+.agent{
+  display:flex;align-items:center;gap:14px;min-height:80px;padding:14px 18px;
+  border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;
+  cursor:pointer;box-shadow:var(--shadow);transition:border-color .15s,background .15s;
+}
+.agent:hover{border-color:#d7dae3}
+.agent.active{border-color:var(--accent-line);background:linear-gradient(180deg,#fbf8ff 0%,#fff 80%);box-shadow:0 0 0 1px rgba(124,58,237,.04)}
+.agent .badge{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;
+  border:1px solid #eee7ff;background:#f4edff;color:var(--accent);
+}
+.agent.apm .badge{background:#fff7e6;border-color:#ffefd1;color:#e9a13b}
+.agent.logs .badge{background:#f4f5f7;border-color:#eceef2;color:#7b8494}
+.agent .badge svg{width:20px;height:20px}
+.agent-name{font-size:13.5px;font-weight:650;letter-spacing:.1px}
+.agent-desc{font-size:11.5px;color:var(--muted);margin-top:3px}
+
+/* ---------- 主布局 ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:26px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:var(--shadow);min-width:0}
+.tabs{display:grid;grid-template-columns:1fr;border-bottom:1px solid var(--line);background:#fff}
+.tab{
+  display:flex;align-items:center;gap:9px;height:51px;padding:0 24px;background:transparent;
+  border:0;border-bottom:2px solid transparent;color:#7c828c;font-size:13px;font-weight:600;
+  cursor:pointer;text-align:left;transition:background .15s,color .15s;
+}
+.tab .n{
+  width:19px;height:19px;border-radius:50%;background:#eceef3;color:#8b919b;
+  font-size:10.5px;font-weight:700;display:grid;place-items:center;flex:none;
+}
+.tab.on{background:var(--accent-soft);color:#4c1d95;border-bottom-color:var(--accent)}
+.tab.on .n{background:var(--accent);color:#fff}
+.panel-body{display:grid;grid-template-columns:312px minmax(0,1fr);min-width:0}
+
+/* ---------- 表单 ---------- */
+.form{padding:20px 20px 28px;border-right:1px solid var(--line-2);min-width:0}
+.form-title{font-size:13px;font-weight:650;color:#20242c;margin:2px 0 14px}
+.f-field{margin-bottom:18px}
+.f-label{display:flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:#4a515c;margin-bottom:7px}
+.req{color:#e5484d;font-weight:600}
+.input,.select{
+  width:100%;height:36px;border:1px solid #e4e6ec;border-radius:8px;background:#fff;
+  padding:0 11px;font-size:12.5px;color:#2b3038;outline:none;
+  transition:border-color .15s,box-shadow .15s;
+}
+.input::placeholder{color:#b3b8c1}
+.input:hover,.select:hover{border-color:#d6d9e1}
+.input:focus,.select:focus{border-color:#b794f6;box-shadow:0 0 0 3px rgba(124,58,237,.10)}
+.input.invalid{border-color:#f0a3a7;box-shadow:0 0 0 3px rgba(229,72,77,.08)}
+.input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.select{
+  appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:30px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b929c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:12px;
+}
+.hint{font-size:11px;line-height:1.55;color:#9aa1ab;margin-top:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{
+  height:36px;border:1px solid #e4e6ec;border-radius:8px;background:#fff;font-size:12px;
+  color:#5b626d;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+}
+.seg button .ic{width:14px;height:14px;opacity:.75}
+.seg button.on{border-color:#c9a9ff;background:#f7f2ff;color:#6d28d9;font-weight:600}
+.seg button:disabled{color:#b3b8c1;background:#fafbfc;cursor:not-allowed}
+.modes{display:grid;gap:9px}
+.mode{
+  position:relative;display:flex;gap:8px;padding:11px 12px;border:1px solid #e4e6ec;
+  border-radius:9px;background:#fff;cursor:pointer;text-align:left;transition:border-color .15s,background .15s;
+}
+.mode:hover{border-color:#d6d9e1}
+.mode.on{border-color:#cdb0ff;background:#faf7ff}
+.mode-title{font-size:12.5px;font-weight:650;color:#2b3038;display:flex;align-items:center;gap:3px}
+.mode.on .mode-title{color:#4c1d95}
+.mode-title em{font-style:normal;font-weight:500;color:#8f96a1;font-size:11.5px}
+.mode-desc{font-size:11px;line-height:1.55;color:#8d949e;margin-top:4px;padding-right:0}
+.mode-txt{flex:1;min-width:0;display:block}
+.mode-tips{display:block;margin-top:7px;padding-right:0;font-size:9.6px;line-height:1.6;color:#9aa1ab;letter-spacing:-.05px}
+.mode-tips span{display:block;position:relative;padding-left:10px}
+.mode-tips span::before{content:"·";position:absolute;left:0;color:#c4b5fd}
+.mode-tips code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:8.8px;background:#f4f0fb;border-radius:3px;padding:0 2px;white-space:nowrap}
+.env-row{display:grid;gap:6px}
+.mode .tick{
+  position:absolute;top:11px;right:11px;width:17px;height:17px;border-radius:50%;
+  border:1.5px solid #d5d8df;background:#fff;display:grid;place-items:center;color:transparent;flex:none;
+}
+.mode.on .tick{background:var(--accent);border-color:var(--accent);color:#fff}
+.mode .tick svg{width:10px;height:10px}
+.switch-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px}
+.switch-row .txt{flex:1;min-width:0}
+.switch-row .t{font-size:12.5px;font-weight:600;color:#3d4450;display:flex;align-items:center;gap:5px}
+.switch-row .d{font-size:11px;line-height:1.5;color:#9aa1ab;margin-top:3px}
+.sw{
+  position:relative;width:38px;height:21px;flex:none;border:0;border-radius:999px;
+  background:#e3e6ec;cursor:pointer;transition:background .18s;margin-top:1px;
+}
+.sw::after{
+  content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.18);transition:transform .18s;
+}
+.sw.on{background:var(--accent)}
+.sw.on::after{transform:translateX(17px)}
+.sw:disabled{opacity:.45;cursor:not-allowed}
+#tokenWrap{margin-top:2px}
+.q{
+  position:relative;display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;
+  border:1px solid #cfd3da;color:#a1a7b0;font-size:9px;font-weight:700;cursor:help;flex:none;
+}
+.q::after{
+  content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 9px);
+  width:max-content;max-width:260px;padding:8px 10px;border-radius:8px;
+  background:#1f2430;color:#fff;font-size:11px;font-weight:400;line-height:1.55;
+  text-align:left;white-space:normal;box-shadow:0 8px 22px rgba(15,23,42,.2);
+  opacity:0;visibility:hidden;transform:translateY(4px);pointer-events:none;
+  transition:opacity .12s ease,transform .12s ease;z-index:60;
+}
+.q::before{
+  content:"";position:absolute;left:6px;bottom:calc(100% + 4px);
+  border:5px solid transparent;border-top-color:#1f2430;
+  opacity:0;visibility:hidden;pointer-events:none;z-index:61;
+}
+.q-left::after{left:auto;right:0}
+.q-left::before{left:auto;right:6px}
+.q:hover::after,.q:focus-visible::after{opacity:1;visibility:visible;transform:translateY(0)}
+.q:hover::before,.q:focus-visible::before{opacity:1;visibility:visible}
+.addr{position:relative}
+.addr .input{padding-right:56px}
+.addr .clear{
+  position:absolute;right:29px;top:50%;transform:translateY(-50%);width:20px;height:20px;
+  border:0;background:transparent;color:#a9afb8;font-size:15px;line-height:1;cursor:pointer;border-radius:50%;
+}
+.addr .clear:hover{background:#f1f2f6;color:#5b626d}
+.addr .drop{
+  position:absolute;right:1px;top:1px;width:28px;height:34px;border:0;background:transparent;
+  color:#8b929c;cursor:pointer;display:grid;place-items:center;border-radius:0 7px 7px 0;
+}
+.addr .drop svg{width:12px;height:12px}
+.menu{
+  position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:#fff;
+  border:1px solid #e6e8ee;border-radius:9px;box-shadow:0 10px 30px rgba(15,23,42,.10);
+  padding:5px;display:grid;gap:2px;
+}
+.menu[hidden]{display:none}
+.menu button{
+  border:0;background:transparent;text-align:left;padding:8px 9px;border-radius:6px;
+  font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#4b5563;cursor:pointer;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.menu button .m-sub{display:block;margin-top:2px;font:10px ui-monospace,SFMono-Regular,Menlo,monospace;color:#9aa1ab;overflow:hidden;text-overflow:ellipsis}
+.menu button:hover{background:#f6f3ff;color:#6d28d9}
+
+/* ---------- 内容区 ---------- */
+.content{padding:24px 26px 32px;min-width:0}
+.sec-head{display:flex;gap:10px;align-items:flex-start}
+.sec-num{
+  width:21px;height:21px;border-radius:50%;background:var(--accent);color:#fff;
+  display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;margin-top:1px;
+}
+.sec-title{font-size:14px;font-weight:650;color:#232830;letter-spacing:.1px}
+.sec-sub{font-size:11.5px;color:#9aa1ab;margin-top:3px}
+.sec-desc{font-size:12px;color:#7d848e;line-height:1.7;margin:12px 0 12px 31px}
+.sec + .sec{margin-top:28px}
+.sec-head + .code{margin-top:14px}
+.code{border:1px solid #e6e8ee;border-radius:10px;overflow:hidden;background:#fff;min-width:0}
+.code.values{position:relative}
+.code.values::after{
+  content:"";position:absolute;left:1px;right:1px;bottom:1px;height:38px;pointer-events:none;
+  border-radius:0 0 9px 9px;opacity:0;transition:opacity .15s;
+  background:linear-gradient(180deg,rgba(255,255,255,0),#fff 82%);
+}
+.code.values.scrollable::after{opacity:1}
+.code.values.at-bottom::after{opacity:0}
+.code-hd{display:flex;align-items:center;height:40px;padding:0 12px 0 14px;background:#fbfbfd;border-bottom:1px solid #eef0f4}
+.code-hd .file{font:600 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#3b414b}
+.code-hd .lang{font-size:10.5px;color:#a8aeb8;margin-left:8px}
+.code-hd .acts{margin-left:auto;display:flex;align-items:center;gap:2px}
+.vsep{width:1px;height:14px;background:#e7e9ee;margin:0 6px}
+.icon-btn{
+  display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:#8b929c;
+  font-size:11.5px;padding:5px 7px;border-radius:6px;cursor:pointer;white-space:nowrap;
+}
+.icon-btn:hover{background:#f1f2f6;color:#4b5563}
+.icon-btn .ic{width:13px;height:13px}
+.icon-btn.adv{color:#766a89}
+.icon-btn.adv .cnt{color:#9aa1ab;font-weight:500}
+.icon-btn.adv.dirty .cnt{color:var(--accent);font-weight:650}
+pre{
+  margin:0;padding:15px 18px;font:12px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  color:#39404a;overflow:auto;tab-size:2;
+}
+.code pre{max-height:380px}
+.code.cmd pre{max-height:332px}
+pre::-webkit-scrollbar{width:10px;height:10px}
+pre::-webkit-scrollbar-thumb{background:#e3e5ea;border-radius:8px;border:3px solid #fff}
+pre::-webkit-scrollbar-track{background:transparent}
+.tk-k{color:#6d28d9}
+.tk-s{color:#0b7a6b}
+.tk-n{color:#b45309}
+.tk-b{color:#1d4ed8}
+.tk-c{color:#9aa1ab}
+.tk-f{color:#6d28d9}
+
+/* ---------- 右侧栏 ---------- */
+.rail{padding-top:2px;min-width:0}
+.rail h3{font-size:13px;font-weight:650;margin:0 0 8px;color:#232830}
+.rail p{font-size:11.5px;line-height:1.8;color:#737a85;margin:0}
+.rail-block + .rail-block{margin-top:24px}
+.scope{display:flex;gap:8px;margin:14px 0 26px;flex-wrap:wrap}
+.scope span{
+  width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  border:1px solid #f0f1f4;background:#fafbfc;color:#8b93a1;
+}
+.scope span:nth-child(1){background:#fff4ec;color:#e98a3c;border-color:#ffe6d4}
+.scope span:nth-child(2){background:#fff1ef;color:#df6a5a;border-color:#ffe2dd}
+.scope span:nth-child(3){background:#f5f1ff;color:#7c5cd6;border-color:#ebe4ff}
+.scope span:nth-child(4){background:#eefaf0;color:#39a55a;border-color:#ddf4e2}
+.scope span:nth-child(5){background:#eef4ff;color:#4a7bd8;border-color:#e0eaff}
+.scope .ic{width:17px;height:17px}
+.rail-sub{font-size:12.5px;font-weight:650;margin:0 0 6px;color:#2b3038}
+.rail-link{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;
+  font-size:11.5px;color:#4c535e;text-decoration:none;transition:color .15s;
+}
+.rail-link:hover{color:var(--accent)}
+.rail-link .ic{width:13px;height:13px;color:#a6adb8;flex:none}
+.rail-note{font-size:10.5px;line-height:1.7;color:#a3a9b2;margin-top:8px}
+.rail .ext{display:flex;align-items:center;gap:5px;padding:5px 0;font-size:11.5px;color:var(--accent);text-decoration:none}
+.rail .ext:hover{text-decoration:underline}
+.rail .ext .ic{width:11px;height:11px;opacity:.7}
+
+/* ---------- 校验 ---------- */
+.v-list{border:1px solid #e8eaef;border-radius:10px;overflow:hidden;margin-top:14px}
+.v-row{display:flex;align-items:center;gap:12px;padding:13px 14px;background:#fff}
+.v-row + .v-row{border-top:1px solid #f0f1f5}
+.v-dot{
+  width:22px;height:22px;border-radius:50%;background:#f2f3f6;color:#9aa1ab;
+  display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:none;
+}
+.v-dot svg{width:12px;height:12px}
+.v-row.ok .v-dot{background:var(--green-soft);color:var(--green)}
+.v-row.checking .v-dot{background:#f3edff;color:var(--accent);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.v-main{flex:1;min-width:0}
+.v-t{font-size:12.5px;font-weight:600;color:#333941}
+.v-d{font-size:11px;color:#9aa1ab;margin-top:2px}
+.v-pill{font-size:10.5px;padding:3px 8px;border-radius:999px;background:#f3f4f7;color:#8b929c;flex:none}
+.v-row.ok .v-pill{background:var(--green-soft);color:var(--green)}
+.v-row.checking .v-pill{background:#f3edff;color:var(--accent)}
+.v-row.off{opacity:.55}
+.v-actions{display:flex;gap:10px;margin-top:16px}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:8px;
+  border:1px solid #e4e6ec;background:#fff;font-size:12px;font-weight:600;cursor:pointer;
+}
+.btn:hover{border-color:#d4d7df;background:#fbfbfd}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
+.btn .ic{width:13px;height:13px;flex:none}
+.btn:disabled{opacity:.55;cursor:default}
+.v-banner{
+  display:none;align-items:center;gap:10px;margin-top:16px;padding:11px 13px;
+  border:1px solid #cdebd9;background:#f3fcf6;border-radius:9px;color:#166534;font-size:12px;
+}
+.v-banner.show{display:flex}
+.v-banner .ic{width:16px;height:16px;flex:none}
+.v-banner b{font-weight:650}
+.v-banner span{color:#4f7a5f;margin-left:4px}
+.v-banner.warn{border-color:#fde7bc;background:#fffaf0;color:#a15c07}
+.v-banner.warn span{color:#a15c07}
+.v-banner.bad{border-color:#f6d4d1;background:#fff6f5;color:#b42318}
+.v-banner.bad span{color:#b42318}
+.hint.demo{color:#b45309}
+.select:disabled{color:#9aa1ab;background-color:#fafbfc;cursor:default}
+.v-head{align-items:flex-start}
+.v-head-main{flex:1;min-width:0}
+.v-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;padding-top:1px}
+.v-head-actions > *{flex:none}
+.v-source{
+  display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:999px;
+  border:1px solid #eef0f3;background:#f7f8fa;color:#9aa1ab;font-size:10.5px;white-space:nowrap;
+}
+.v-source.demo{border-color:#ffe7ba;background:#fffaf0;color:#b45309}
+.v-source.live{border-color:#cdebd9;background:#f3fcf6;color:#15803d}
+.v-status{
+  display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:999px;
+  border:1px solid #eef0f3;background:#f7f8fa;color:#7d848e;font-size:10.5px;white-space:nowrap;
+}
+.v-status-dot{width:6px;height:6px;border-radius:50%;background:#a8afb9}
+.v-status.warn{border-color:#ffe7ba;background:#fffaf0;color:#b45309}
+.v-status.warn .v-status-dot{background:#e8a23a}
+.v-status.ok{border-color:#cdebd9;background:#f3fcf6;color:var(--green)}
+.v-status.ok .v-status-dot{background:var(--green)}
+.v-status.bad{border-color:#f6d4d1;background:#fff6f5;color:#b42318}
+.v-status.bad .v-status-dot{background:#d92d20}
+.v-status.checking{border-color:#e2d4ff;background:#f8f3ff;color:var(--accent)}
+.v-status.checking .v-status-dot{background:var(--accent);animation:pulse 1s infinite}
+.v-row.warn .v-dot{background:#fff7e6;color:#b45309}
+.v-row.warn .v-pill{background:#fff7e6;color:#b45309}
+.v-row.fail .v-dot{background:#fff1f0;color:#b42318}
+.v-row.fail .v-pill{background:#fff1f0;color:#b42318}
+.btn .ic.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- 高级配置抽屉 ---------- */
+.scrim{
+  position:fixed;inset:0;background:rgba(17,24,39,.28);opacity:0;pointer-events:none;
+  transition:opacity .22s;z-index:40;
+}
+body.adv-open .scrim{opacity:1;pointer-events:auto}
+body.adv-open{overflow:hidden}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);background:#fff;z-index:41;
+  transform:translateX(102%);transition:transform .24s cubic-bezier(.32,.72,.28,1);
+  display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(15,23,42,.12);
+}
+body.adv-open .drawer{transform:none}
+.drawer-hd{display:flex;align-items:flex-start;gap:12px;padding:22px 24px 18px;border-bottom:1px solid var(--line-2)}
+.drawer-hd h2{margin:0;font-size:15px;font-weight:650}
+.drawer-hd p{margin:4px 0 0;font-size:11.5px;color:#9aa1ab}
+.drawer-hd .x{margin-left:auto;color:#8b929c;padding:5px;border-radius:6px}
+.drawer-hd .x .ic{width:15px;height:15px}
+.drawer-body{flex:1;overflow:auto;padding:22px 24px 30px}
+.dgroup + .dgroup{margin-top:26px;padding-top:24px;border-top:1px solid var(--line-2)}
+.dgroup.major{margin-top:0;padding-top:0;border-top:0}
+.dgroup.major + .dgroup.major{margin-top:26px;padding-top:24px;border-top:1px solid var(--line-2)}
+.dgroup-h{display:block;margin:0}
+.dgroup-toggle{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:2px 0;margin:0;cursor:pointer;text-align:left;color:#252a32}
+.dgroup-toggle:hover .dgroup-title{color:#6d28d9}
+.dgroup-toggle:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px;border-radius:6px}
+.dgroup-num{font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4px;color:#6d28d9;background:#f3edff;border-radius:5px;padding:3px 6px;line-height:1}
+.dgroup-title{font-size:13.5px;font-weight:700;color:#252a32;margin:0;letter-spacing:.1px;flex:1}
+.dgroup-meta{font-size:11px;color:#a3a9b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48%;margin-left:auto}
+.dgroup-toggle.open .dgroup-meta{display:none}
+.acc-chev{width:14px;height:14px;color:#9aa0a8;transform:rotate(0);transition:transform .16s}
+.dgroup-toggle.open .acc-chev{transform:rotate(90deg)}
+.dgroup-body{padding-top:8px}
+.dgroup.major > .dsub,.dgroup-body > .dsub{margin:0 0 10px}
+.dgroup .subgroup{margin-top:14px;padding-top:12px;border-top:1px dashed #eef0f4}
+.dgroup .subgroup:first-of-type{margin-top:0;padding-top:0;border-top:0}
+.dgroup .subgroup > h4{font-size:10.5px;font-weight:600;color:#9aa1ab;letter-spacing:.04em;margin:0 0 3px;display:flex;align-items:center;gap:6px}
+.dgroup .subgroup > .dsub{margin:0 0 10px}
+.dgroup h4{font-size:12px;font-weight:650;color:#3d4450;margin:0 0 4px;display:flex;align-items:center;gap:6px}
+.dgroup .dsub{font-size:11px;color:#9aa1ab;margin:0 0 14px;line-height:1.6}
+.opt{padding:10px 0}
+.opt + .opt{border-top:1px dashed #eef0f4}
+.opt-row{display:flex;align-items:flex-start;gap:14px}
+.opt-txt{flex:1;min-width:0}
+.opt-t{font-size:12.5px;font-weight:600;color:#333941;display:flex;align-items:center;gap:5px}
+.opt-d{font-size:11px;line-height:1.55;color:#9aa1ab;margin-top:3px;max-width:400px}
+.opt-child{margin-left:16px;padding-left:12px;border-left:1px solid #eee9f8;transition:opacity .15s}
+.opt-child.is-off{opacity:.48}
+.opt-child .opt{padding:10px 0}
+.opt-child .opt-t{font-size:12px}
+.off-note{
+  display:flex;align-items:flex-start;gap:7px;margin:6px 0 0 0;padding:8px 10px;
+  border-radius:7px;background:#fafbfc;border:1px solid #eef0f4;color:#8b929c;font-size:10.5px;line-height:1.55;
+}
+.off-note .ic{width:12px;height:12px;flex:none;margin-top:1px}
+.warnbox{
+  display:flex;gap:8px;align-items:flex-start;background:var(--amber-soft);border:1px solid #fde7b6;
+  color:var(--amber);border-radius:8px;padding:9px 11px;font-size:11px;line-height:1.55;margin:4px 0 2px;
+}
+.warnbox .ic{width:13px;height:13px;flex:none;margin-top:1px}
+.ver-note{display:flex;align-items:center;gap:5px;margin-top:9px;font-size:11px;color:#8d949e;line-height:1.5}
+.ver-note .ic{width:12px;height:12px;flex:none;color:#a3a9b2}
+#acc-02 .opt{padding:8px 0}
+#acc-02 .opt + .opt{border-top:0}
+#acc-02 .opt-child{margin:2px 0 0 16px;padding:0;border:0;background:transparent}
+#acc-02 .opt-child .opt{padding:8px 0}
+#acc-02 .opt-child .opt + .opt{border-top:0}
+.jobs{
+  width:100%;min-height:110px;border:1px solid #e4e6ec;border-radius:8px;padding:9px 11px;
+  font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;margin-top:9px;
+  outline:none;color:#39404a;
+}
+.jobs:focus{border-color:#b794f6;box-shadow:0 0 0 3px rgba(124,58,237,.10)}
+.jobs::placeholder{color:#b6bbc4}
+.label-rows{display:grid;gap:8px;margin-top:10px}
+.label-row{display:block}
+.label-fields{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) 26px;gap:8px;align-items:center}
+.label-err{display:none;margin-top:4px;font-size:10.5px;line-height:1.45;color:#e11d48}
+.label-row.has-err .label-err{display:block}
+.label-row.has-err input{border-color:#fda4af;background:#fff7f8}
+.label-row.has-err input:focus{border-color:#fb7185;box-shadow:0 0 0 3px rgba(225,29,72,.10)}
+.label-row input{
+  width:100%;height:34px;border:1px solid #e4e6ec;border-radius:7px;padding:0 9px;
+  font-size:11.5px;color:#39404a;background:#fff;outline:none;
+}
+.label-row input:focus{border-color:#b794f6;box-shadow:0 0 0 3px rgba(124,58,237,.10)}
+.label-row input::placeholder{color:#b6bbc4}
+.label-eq{text-align:center;color:#9aa1ab;font-size:12px}
+.label-del{
+  width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#a3a9b2;
+  font-size:15px;line-height:1;cursor:pointer;padding:0;
+}
+.label-del:hover{background:#fff1f2;color:#e11d48}
+.add-label{
+  display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:0;border:0;
+  background:transparent;color:#7c3aed;font-size:11.5px;cursor:pointer;
+}
+.add-label .plus{font-size:15px;line-height:1}
+.add-label:hover{color:#5b21b6}
+.opt-sep{margin-top:14px;padding-top:13px;border-top:1px dashed #eef0f4}
+.mini-select{
+  height:31px;border:1px solid #e4e6ec;border-radius:7px;background:#fff;padding:0 26px 0 9px;
+  font-size:11.5px;color:#4b5563;outline:none;appearance:none;-webkit-appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%238b929c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;background-size:11px;
+}
+.mini-select:focus{border-color:#b794f6;box-shadow:0 0 0 3px rgba(124,58,237,.10)}
+.res-card{border:1px solid #eceef3;border-radius:9px;padding:12px 13px;margin-top:10px;background:#fcfcfd}
+.res-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+.res-hd b{font-size:12px;font-weight:650;color:#333941}
+.res-hd span{font-size:10.5px;color:#9aa1ab}
+.res-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
+.ver-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;margin-top:10px}
+.res-cell label{display:block;font-size:10px;color:#9aa1ab;margin-bottom:3px;white-space:nowrap}
+.res-cell input{
+  width:100%;height:30px;border:1px solid #e6e8ee;border-radius:6px;padding:0 8px;
+  font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;outline:none;color:#39404a;
+}
+.res-cell input:focus{border-color:#b794f6;box-shadow:0 0 0 2px rgba(124,58,237,.10)}
+.drawer-ft{
+  display:flex;align-items:center;gap:10px;padding:14px 24px;border-top:1px solid var(--line);
+  background:#fff;
+}
+.drawer-ft .btn.primary{margin-left:auto}
+.drawer-ft .note{font-size:10.5px;color:#a3a9b2}
+
+/* ---------- toast ---------- */
+.toast{
+  position:fixed;left:50%;bottom:30px;transform:translate(-50%,12px);background:#1f2329;color:#fff;
+  font-size:12px;padding:9px 14px;border-radius:8px;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:80vw;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 响应式 ---------- */
+@media (min-width:1181px) and (max-width:1340px){
+  .code pre{font-size:11.5px}
+}
+@media (max-width:1180px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-top:4px}
+  .rail-block + .rail-block{margin-top:0}
+  .scope{margin-bottom:0}
+}
+@media (max-width:900px){
+  .page{padding:20px 18px 40px}
+  .panel-body{grid-template-columns:1fr}
+  .form{border-right:0;border-bottom:1px solid var(--line-2)}
+  .rail{grid-template-columns:1fr;gap:20px}
+  .rail-block + .rail-block{margin-top:0}
+}
+@media (max-width:640px){
+  .page{padding:16px 12px 32px}
+  .agents{grid-template-columns:1fr;gap:10px;margin-bottom:16px}
+  .agent{min-height:64px;padding:12px 14px}
+  .tab{padding:0 14px;font-size:12px}
+  .content{padding:20px 16px 26px}
+  .form{padding:18px 16px 22px}
+  .sec-desc{margin-left:31px}
+  .code pre{font-size:11.5px;padding:13px 14px}
+  .res-grid{grid-template-columns:1fr 1fr}
+  .ver-grid{grid-template-columns:1fr 1fr}
+  .ver-grid .res-cell:first-child{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3l7.5 4.3v9.4L12 21l-7.5-4.3V7.3L12 3z"/><path d="M4.8 7.5L12 11.8l7.2-4.3M12 11.8V21"/>
+  </symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-4"/><circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>
+  </symbol>
+  <symbol id="i-hosts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h5M11 17h5"/>
+  </symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5"/>
+  </symbol>
+  <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>
+  </symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 7h8M17 7h3M4 17h3M11 17h9"/><circle cx="14.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 12l4 4 10-10"/>
+  </symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="9 6 15 12 9 18"/>
+  </symbol>
+  <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 6l12 12M18 6L6 18"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3l9.5 17H2.5L12 3z"/><path d="M12 9v5M12 17.2h.01"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>
+  </symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>
+  </symbol>
+</svg>
+
+<div class="page">
+
+  <header class="agents">
+    <button type="button" class="agent active" data-agent="categraf" aria-pressed="true">
+      <span class="badge"><svg><use href="#i-box"/></svg></span>
+      <span>
+        <span class="agent-name">Categraf</span>
+        <span class="agent-desc" style="display:block">主机 · 容器 · 中间件</span>
+      </span>
+    </button>
+    <button type="button" class="agent apm" data-agent="apm">
+      <span class="badge"><svg><use href="#i-gauge"/></svg></span>
+      <span>
+        <span class="agent-name">应用性能分析接入</span>
+        <span class="agent-desc" style="display:block">应用链路 · 运行指标</span>
+      </span>
+    </button>
+    <button type="button" class="agent logs" data-agent="logs">
+      <span class="badge"><svg><use href="#i-db"/></svg></span>
+      <span>
+        <span class="agent-name">日志接入</span>
+        <span class="agent-desc" style="display:block">直连日志库 · Kafka 转发 · Categraf 采集</span>
+      </span>
+    </button>
+  </header>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="接入步骤">
+        <button type="button" class="tab on" id="tabInstall" role="tab" aria-selected="true" aria-controls="view-install" data-tab="install">
+          <span class="n">1</span>安装与配置
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <aside class="form">
+          <div class="form-title">部署配置</div>
+          <div class="f-field">
+            <div class="f-label">部署环境</div>
+            <div class="seg" role="group" aria-label="部署环境">
+              <button type="button" disabled><svg class="ic"><use href="#i-hosts"/></svg>主机 / 虚拟机</button>
+              <button type="button" class="on" aria-pressed="true"><svg class="ic"><use href="#i-box"/></svg>Kubernetes</button>
+            </div>
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="deployMode">部署方式</label>
+            <select id="deployMode" class="select">
+              <option value="online">在线（公网）</option>
+              <option value="offline">离线（内网）</option>
+            </select>
+            <div class="hint" id="modeHint">从 registry.flashcat.cloud 拉取 Chart 和镜像</div>
+          </div>
+
+          <div class="f-field" id="registryWrap" hidden>
+            <label class="f-label" for="regSelect">内网镜像仓库<span class="req">*</span></label>
+            <div class="env-row">
+              <select id="regSelect" class="select" aria-label="内网镜像仓库"></select>
+              <input id="registry" class="input mono" data-k="registry" value="harbor.exapmple.com/1" placeholder="harbor.example.com/project" autocomplete="off" spellcheck="false" hidden>
+            </div>
+            <div class="hint" id="registryHint">包含项目路径；Chart 与镜像同步到该前缀</div>
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="cluster">集群名称<span class="req">*</span></label>
+            <input id="cluster" class="input" data-k="cluster" value="prod-k8s-01" autocomplete="off" spellcheck="false">
+            <div class="hint">写入 cluster 标签，用于区分多集群</div>
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="ns">命名空间<span class="req">*</span></label>
+            <input id="ns" class="input" data-k="ns" value="flashcat" autocomplete="off" spellcheck="false">
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="env">环境标签</label>
+            <div class="env-row">
+              <select id="env" class="select" aria-label="环境标签">
+                <option value="prod">prod</option>
+                <option value="test">test</option>
+                <option value="staging">staging</option>
+                <option value="__custom">自定义…</option>
+              </select>
+              <input id="envCustom" class="input" placeholder="输入自定义环境，如 qa" autocomplete="off" spellcheck="false" hidden>
+            </div>
+            <div class="hint">写入 env 标签，可自定义</div>
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="gid">业务组 <span class="q" title="可选。Categraf 启动时会自动注册到该业务组。">?</span></label>
+            <select id="gid" class="select" data-k="gid" disabled aria-busy="true">
+              <option value="">正在获取业务组…</option>
+            </select>
+            <div class="hint" id="gidHint">可选，Categraf 启动时会自动注册到该业务组。</div>
+          </div>
+
+          <div class="f-field">
+            <div class="f-label">采集模式（可多选）</div>
+            <div class="modes">
+              <button type="button" class="mode on" data-mode="ds" aria-pressed="true">
+                <span class="mode-txt">
+                  <span class="mode-title">DaemonSet <em>· 每个节点</em></span>
+                  <span class="mode-desc" style="display:block">采集节点 CPU/内存/磁盘与容器指标；挂载宿主机 /proc、/sys。</span>
+                </span>
+                <span class="tick"><svg><use href="#i-check"/></svg></span>
+              </button>
+              <button type="button" class="mode on" data-mode="sts" aria-pressed="true">
+                <span class="mode-txt">
+                  <span class="mode-title">StatefulSet <em>· 单副本</em></span>
+                  <span class="mode-desc" style="display:block">采集 Kube State Metrics 与集群级应用指标，<br>单副本运行，避免每个节点重复采集。</span>
+                  <span class="mode-tips">
+                    <span>支持自动发现 <code>prometheus.io/scrape=true</code> 的 Pod</span>
+                    <span>支持 Prometheus Agent 插件自定义指标抓取</span>
+                  </span>
+                </span>
+                <span class="tick"><svg><use href="#i-check"/></svg></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="f-field" style="margin-bottom:10px">
+            <div class="switch-row" style="margin-bottom:12px;align-items:center">
+              <div class="txt">
+                <div class="t">安装 Operator <span class="q" title="管理设备生命周期，自动清理下线设备；关闭时无需填写 Token。节点删除后立即进入清理队列，心跳停止后删除（通常 1 分钟内）。">?</span></div>
+              </div>
+              <button type="button" class="sw on" data-sw="operator" aria-pressed="true" aria-label="安装 Operator"></button>
+            </div>
+            <div id="tokenWrap">
+              <label class="f-label" for="token">API Token<span class="req">*</span></label>
+              <input id="token" class="input mono" data-k="token" placeholder="&lt;FLASHCAT_USER_TOKEN&gt;" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="addrSelect">上报地址<span class="req">*</span></label>
+            <div class="env-row">
+              <select id="addrSelect" class="select" aria-label="上报地址"></select>
+              <input id="addr" class="input mono" data-k="addr" value="http://1.100.1.10:15000" placeholder="http://flashcat:17000" autocomplete="off" spellcheck="false" hidden>
+            </div>
+            <div class="hint" id="addrHint">可选择“默认参数管理”中设置的地址，也可自定义。</div>
+          </div>
+
+          <div class="f-field">
+            <label class="f-label" for="rwPass">Remote Write 密码</label>
+            <input id="rwPass" class="input mono" data-k="rwPass" type="password" placeholder="留空表示无密码" autocomplete="new-password">
+            <div class="hint">用于 Prometheus remote write 的 basic auth；不需要时留空。</div>
+          </div>
+
+          <div class="f-field" style="margin-bottom:0">
+            <label class="f-label" for="interval">全局默认采集间隔</label>
+            <select id="interval" class="select" data-k="interval">
+              <option value="15">15 s</option>
+              <option value="30">30 s</option>
+              <option value="60">60 s</option>
+            </select>
+            <div class="hint">同时应用于 Categraf 全局默认采集间隔和 Kubernetes 指标默认采集间隔。</div>
+          </div>
+        </aside>
+
+        <main class="content">
+          <div class="view" id="view-install" role="tabpanel" aria-labelledby="tabInstall">
+            <section class="sec">
+              <div class="sec-head">
+                <span class="sec-num">1</span>
+                <div>
+                  <div class="sec-title">准备配置</div>
+                  <div class="sec-sub">将下方配置保存为 values.yaml，再执行部署命令。</div>
+                </div>
+              </div>
+              <div class="code values">
+                <div class="code-hd">
+                  <span class="file">values.yaml</span><span class="lang" id="valuesMeta">yaml</span>
+                  <div class="acts">
+                    <button type="button" class="icon-btn adv" id="advBtn" aria-haspopup="dialog">
+                      <svg class="ic"><use href="#i-sliders"/></svg>高级配置<span class="cnt" id="advCnt">· 默认</span>
+                    </button>
+                    <span class="vsep"></span>
+                    <button type="button" class="icon-btn" data-copy="values">
+                      <svg class="ic"><use href="#i-copy"/></svg>复制
+                    </button>
+                  </div>
+                </div>
+                <pre id="valuesPre" aria-label="生成的 values.yaml"></pre>
+              </div>
+            </section>
+
+            <section class="sec" id="offlineSec" hidden>
+              <div class="sec-head">
+                <span class="sec-num">2</span>
+                <div>
+                  <div class="sec-title">离线准备</div>
+                  <div class="sec-sub">在可联网机器同步 Chart 与镜像，再把产物带到内网。</div>
+                </div>
+              </div>
+              <div class="code sync">
+                <div class="code-hd">
+                  <span class="file">同步命令</span><span class="lang">shell</span>
+                  <div class="acts">
+                    <button type="button" class="icon-btn" data-copy="sync">
+                      <svg class="ic"><use href="#i-copy"/></svg>复制
+                    </button>
+                  </div>
+                </div>
+                <pre id="syncPre" aria-label="离线同步命令"></pre>
+              </div>
+            </section>
+
+            <section class="sec">
+              <div class="sec-head">
+                <span class="sec-num" id="deployNum">2</span>
+                <div>
+                  <div class="sec-title">部署并检查</div>
+                  <div class="sec-sub">使用 Helm 3 和 Chart 0.2.4 部署，并检查已启用的工作负载。</div>
+                </div>
+              </div>
+              <div class="code cmd">
+                <div class="code-hd">
+                  <span class="file">部署命令</span><span class="lang">shell</span>
+                  <div class="acts">
+                    <button type="button" class="icon-btn" data-copy="cmd">
+                      <svg class="ic"><use href="#i-copy"/></svg>复制
+                    </button>
+                  </div>
+                </div>
+                <pre id="cmdPre" aria-label="部署命令"></pre>
+              </div>
+              <div class="code cmd" style="margin-top:10px">
+                <div class="code-hd">
+                  <span class="file">卸载命令</span><span class="lang">shell</span>
+                  <div class="acts">
+                    <button type="button" class="icon-btn" data-copy="uninstall">
+                      <svg class="ic"><use href="#i-copy"/></svg>复制
+                    </button>
+                  </div>
+                </div>
+                <pre id="uninstallPre" aria-label="卸载命令"></pre>
+              </div>
+            </section>
+          </div>
+
+        </main>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <div class="rail-block">
+        <h3>Categraf 采集范围</h3>
+        <p>一次部署，统一采集主机、容器及中间件指标。日志与链路能力按采集配置启用。</p>
+        <div class="scope" aria-label="采集范围图标">
+          <span title="主机指标"><svg class="ic"><use href="#i-hosts"/></svg></span>
+          <span title="容器指标"><svg class="ic"><use href="#i-layers"/></svg></span>
+          <span title="中间件指标"><svg class="ic"><use href="#i-db"/></svg></span>
+          <span title="网络与集群组件"><svg class="ic"><use href="#i-share"/></svg></span>
+          <span title="日志采集"><svg class="ic"><use href="#i-file"/></svg></span>
+        </div>
+      </div>
+
+      <div class="rail-block">
+        <div class="rail-sub">接入后继续</div>
+        <a class="rail-link" href="#" data-demo>前往机器列表 · 查看采集状态 <svg class="ic"><use href="#i-chevron"/></svg></a>
+        <a class="rail-link" href="#" data-demo>数据采集 · 管理采集规则 <svg class="ic"><use href="#i-chevron"/></svg></a>
+        <a class="rail-link" href="#" data-demo>数据集成 · 插件配置 <svg class="ic"><use href="#i-chevron"/></svg></a>
+        <p class="rail-note">模板中心和标签词表沿用现有入口，本期不调整。</p>
+      </div>
+
+      <div class="rail-block">
+        <div class="rail-sub">官方资料</div>
+        <a class="ext" href="https://flashcat.cloud/docs/" target="_blank" rel="noopener">安装部署与运行 <svg class="ic"><use href="#i-external"/></svg></a>
+        <a class="ext" href="https://flashcat.cloud/docs/" target="_blank" rel="noopener">配置、插件与常见问题 <svg class="ic"><use href="#i-external"/></svg></a>
+        <a class="ext" href="https://github.com/flashcatcloud/categraf" target="_blank" rel="noopener">开源项目 <svg class="ic"><use href="#i-external"/></svg></a>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" aria-hidden="true"></div>
+
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="drawer-hd">
+    <div>
+      <h2 id="drawerTitle">高级配置</h2>
+      <p>只影响本页生成的 values.yaml，未调整项保持 Chart 默认值；点击模块标题展开或收起。</p>
+    </div>
+    <button type="button" class="icon-btn x" data-close-adv aria-label="关闭高级配置">
+      <svg class="ic"><use href="#i-x"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <section class="dgroup major">
+      <h3 class="dgroup-h"><button type="button" class="dgroup-toggle" data-acc-toggle aria-expanded="false" aria-controls="acc-01"><span class="dgroup-num">01</span><span class="dgroup-title">部署与资源</span><span class="dgroup-meta">KSM · 镜像 · 资源</span><svg class="ic acc-chev"><use href="#i-chevron"/></svg></button></h3>
+      <div class="dgroup-body" id="acc-01" hidden>
+      <div class="subgroup">
+      <div class="opt" id="ksmDeployOpt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">部署 Kube State Metrics <span class="q" title="默认部署单副本；已有可用的 Kube State Metrics 时可关闭，关闭后不再部署。">?</span></div>
+            <div class="opt-d">默认部署；已有可用的 Kube State Metrics 时可关闭，关闭后不再部署。</div>
+          </div>
+          <button type="button" class="sw on" data-sw="deployKsm" aria-pressed="true" aria-label="部署 Kube State Metrics"></button>
+        </div>
+      </div>
+
+      </div>
+
+      <div class="subgroup">
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">手动指定镜像版本</div>
+            <div class="opt-d">默认跟随 Chart 包；开启后写入 image 字段，升级 Chart 时不会自动跟随。</div>
+          </div>
+          <button type="button" class="sw" data-sw="versionOverride" aria-pressed="false" aria-label="手动指定镜像版本"></button>
+        </div>
+      </div>
+
+      <div class="ver-grid" id="verFields" hidden>
+        <div class="res-cell">
+          <label for="verCategraf">Categraf 版本</label>
+          <input id="verCategraf" data-ver="verCategraf" value="0.5.52" spellcheck="false" placeholder="0.5.52">
+        </div>
+        <div class="res-cell">
+          <label for="verKsm">KSM 版本</label>
+          <input id="verKsm" data-ver="verKsm" value="2.19.1" spellcheck="false" placeholder="2.19.1">
+        </div>
+        <div class="res-cell">
+          <label for="verOp">Operator 版本 <span class="q q-left" title="Categraf 生命周期管理 Operator：负责安装、节点清理与卸载清理。">?</span></label>
+          <input id="verOp" data-ver="verOp" value="0.0.7" spellcheck="false" placeholder="0.0.7">
+        </div>
+      </div>
+
+      <div class="ver-note" id="verNote">
+        <svg class="ic"><use href="#i-info"/></svg>
+        <span id="verNoteText">Categraf 0.5.52 · KSM 2.19.1 · Operator 0.0.7</span>
+      </div>      </div>
+
+      <div class="subgroup">
+        <h4>资源规格</h4>
+
+      <div class="res-card" id="resNode">
+        <div class="res-hd"><b>Categraf DaemonSet</b><span>DaemonSet · 每节点</span></div>
+        <div class="res-grid">
+          <div class="res-cell"><label for="nodeRc">requests CPU</label><input id="nodeRc" data-res="node.rc" value="200m" spellcheck="false"></div>
+          <div class="res-cell"><label for="nodeRm">requests 内存</label><input id="nodeRm" data-res="node.rm" value="512Mi" spellcheck="false"></div>
+          <div class="res-cell"><label for="nodeLc">limits CPU</label><input id="nodeLc" data-res="node.lc" value="2000m" spellcheck="false"></div>
+          <div class="res-cell"><label for="nodeLm">limits 内存</label><input id="nodeLm" data-res="node.lm" value="2Gi" spellcheck="false"></div>
+        </div>
+      </div>
+
+      <div class="res-card" id="resKsm">
+        <div class="res-hd"><b>Categraf KSM</b><span>StatefulSet · 单副本</span></div>
+        <div class="res-grid">
+          <div class="res-cell"><label for="ksmRc">requests CPU</label><input id="ksmRc" data-res="ksm.rc" value="500m" spellcheck="false"></div>
+          <div class="res-cell"><label for="ksmRm">requests 内存</label><input id="ksmRm" data-res="ksm.rm" value="512Mi" spellcheck="false"></div>
+          <div class="res-cell"><label for="ksmLc">limits CPU</label><input id="ksmLc" data-res="ksm.lc" value="1000m" spellcheck="false"></div>
+          <div class="res-cell"><label for="ksmLm">limits 内存</label><input id="ksmLm" data-res="ksm.lm" value="2Gi" spellcheck="false"></div>
+        </div>
+      </div>
+
+      <div class="res-card" id="resKs">
+        <div class="res-hd"><b>Kube State Metrics</b><span>Deployment · 单副本</span></div>
+        <div class="res-grid">
+          <div class="res-cell"><label for="ksRc">requests CPU</label><input id="ksRc" data-res="ks.rc" value="200m" spellcheck="false"></div>
+          <div class="res-cell"><label for="ksRm">requests 内存</label><input id="ksRm" data-res="ks.rm" value="256Mi" spellcheck="false"></div>
+          <div class="res-cell"><label for="ksLc">limits CPU</label><input id="ksLc" data-res="ks.lc" value="500m" spellcheck="false"></div>
+          <div class="res-cell"><label for="ksLm">limits 内存</label><input id="ksLm" data-res="ks.lm" value="1Gi" spellcheck="false"></div>
+        </div>
+      </div>      </div>
+      </div>
+    </section>
+
+    <section class="dgroup major">
+      <h3 class="dgroup-h"><button type="button" class="dgroup-toggle" data-acc-toggle aria-expanded="false" aria-controls="acc-02"><span class="dgroup-num">02</span><span class="dgroup-title">采集内容</span><span class="dgroup-meta">应用指标 · 集群组件 · 节点指标</span><svg class="ic acc-chev"><use href="#i-chevron"/></svg></button></h3>
+      <div class="dgroup-body" id="acc-02" hidden>
+      <div class="subgroup">
+      <div class="opt" id="appOpt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">采集应用指标 <span class="q" title="由 StatefulSet Categraf 采集；关闭后注解自动发现与自定义规则都不生效。">?</span></div>
+            <div class="opt-d">由 StatefulSet Categraf 采集；关闭后不采集任何应用指标，自定义规则也不生效。</div>
+          </div>
+          <button type="button" class="sw on" data-sw="opt.appMetrics" aria-pressed="true" aria-label="采集应用指标"></button>
+        </div>
+
+        <div id="appOffNote" class="off-note" hidden>
+          <svg class="ic"><use href="#i-info"/></svg>
+          <span>总开关已关闭，以下子项暂不生效；重新打开后保留原有设置。</span>
+        </div>
+
+        <div class="opt-child" id="appChild">
+          <div class="opt">
+            <div class="opt-row">
+              <div class="opt-txt">
+                <div class="opt-t">按 Pod 注解自动发现 <span class="q" title="只采集带 prometheus.io/scrape=true 的 Pod；关闭后只跑自定义规则。">?</span></div>
+                <div class="opt-d">仅采集带 prometheus.io/scrape=true 的 Pod；关闭后只跑自定义规则。</div>
+              </div>
+              <button type="button" class="sw on" data-sw="opt.defaultJob" aria-pressed="true" aria-label="按 Pod 注解自动发现"></button>
+            </div>
+          </div>
+
+          <div class="opt">
+            <div class="opt-row">
+              <div class="opt-txt">
+                <div class="opt-t">自定义采集规则 <span class="q" title="对应 chart 的 extraScrapeConfigs；适合无法用注解覆盖的抓取场景。">?</span></div>
+                <div class="opt-d">补充 extraScrapeConfigs，适合无法用注解覆盖的抓取场景。</div>
+              </div>
+              <button type="button" class="sw" data-sw="opt.extraJobs" aria-pressed="false" aria-label="自定义采集规则"></button>
+            </div>
+            <textarea id="jobsInput" class="jobs" spellcheck="false" placeholder="- job_name: custom-app&#10;  metrics_path: /metrics&#10;  static_configs:&#10;    - targets: [&quot;10.0.0.10:9100&quot;]" hidden></textarea>
+            <div class="warnbox" id="appWarn" hidden>
+              <svg class="ic"><use href="#i-alert"/></svg>
+              <span id="appWarnText">当前不会采集任何应用指标：注解自动发现已关闭，且没有自定义规则。</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="off-note" id="appModeNote" hidden>
+          <svg class="ic"><use href="#i-info"/></svg>
+          <span>StatefulSet 采集未启用，应用指标不会生效。</span>
+        </div>
+      </div>
+
+      </div>
+
+      <div class="subgroup">
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">CoreDNS</div>
+            <div class="opt-d">采集 CoreDNS 的请求量、延迟与错误指标。</div>
+          </div>
+          <button type="button" class="sw on" data-sw="opt.coreDns" aria-pressed="true" aria-label="CoreDNS"></button>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">控制平面</div>
+            <div class="opt-d">仅适用于通过 kubeadm 部署的 Kubernetes 集群。</div>
+          </div>
+          <button type="button" class="sw" data-sw="opt.controlPlane" aria-pressed="false" aria-label="控制平面"></button>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">网络插件指标</div>
+            <div class="opt-d">从 Calico / Cilium 自动发现指标端点。</div>
+          </div>
+          <select class="mini-select" data-opt="net" aria-label="网络插件指标">
+            <option value="none">不采集</option>
+            <option value="calico">Calico</option>
+            <option value="cilium">Cilium</option>
+            <option value="both">两者</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">Kube Proxy</div>
+            <div class="opt-d">由 Categraf DaemonSet 从宿主机采集。</div>
+          </div>
+          <button type="button" class="sw on" data-sw="opt.kubeProxy" aria-pressed="true" aria-label="Kube Proxy"></button>
+        </div>
+      </div>
+      </div>
+
+      <div class="subgroup">
+      <div id="nodeOpts">
+        <div class="opt">
+          <div class="opt-row">
+            <div class="opt-txt">
+              <div class="opt-t">容器指标</div>
+              <div class="opt-d">采集 cAdvisor 暴露的容器 CPU、内存、网络与文件系统指标。</div>
+            </div>
+            <button type="button" class="sw on" data-sw="opt.cadvisor" aria-pressed="true" aria-label="容器指标"></button>
+          </div>
+        </div>
+        <div class="opt">
+          <div class="opt-row">
+            <div class="opt-txt">
+              <div class="opt-t">主机原生指标</div>
+              <div class="opt-d">Nightingale 风格的主机指标，Flashcat 主机大盘默认匹配。</div>
+            </div>
+            <button type="button" class="sw on" data-sw="opt.hostNative" aria-pressed="true" aria-label="主机原生指标"></button>
+          </div>
+        </div>
+      </div>      </div>
+      </div>
+    </section>
+
+    <section class="dgroup major">
+      <h3 class="dgroup-h"><button type="button" class="dgroup-toggle" data-acc-toggle aria-expanded="false" aria-controls="acc-03"><span class="dgroup-num">03</span><span class="dgroup-title">设备标签</span><span class="dgroup-meta">默认标签 · 自定义标签</span><svg class="ic acc-chev"><use href="#i-chevron"/></svg></button></h3>
+      <div class="dgroup-body" id="acc-03" hidden>
+      <div class="subgroup">
+        <h4>默认标签 <span class="q" title="部署后自动附加到 Categraf 设备；k8s_type 按工作负载类型写入，不进入 values.yaml。">?</span></h4>
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">k8s_type = DaemonSet</div>
+            <div class="opt-d">附加到 DaemonSet 采集的节点设备。</div>
+          </div>
+          <button type="button" class="sw on" data-label="ds" aria-pressed="true" aria-label="k8s_type DaemonSet"></button>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">k8s_type = StatefulSet</div>
+            <div class="opt-d">附加到 StatefulSet 采集的集群设备。</div>
+          </div>
+          <button type="button" class="sw on" data-label="sts" aria-pressed="true" aria-label="k8s_type StatefulSet"></button>
+        </div>
+      </div>
+
+            </div>
+
+      <div class="subgroup">
+        <h4>自定义标签</h4>
+        <div class="opt">
+          <div id="labelRows" class="label-rows"></div>
+          <button type="button" class="add-label" id="addLabel"><span class="plus">+</span>添加标签</button>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <section class="dgroup major" data-operator-only>
+      <h3 class="dgroup-h"><button type="button" class="dgroup-toggle" data-acc-toggle aria-expanded="false" aria-controls="acc-04"><span class="dgroup-num">04</span><span class="dgroup-title">卸载与清理</span><span class="dgroup-meta">卸载清理</span><svg class="ic acc-chev"><use href="#i-chevron"/></svg></button></h3>
+      <div class="dgroup-body" id="acc-04" hidden>
+
+      <div class="opt">
+        <div class="opt-row">
+          <div class="opt-txt">
+            <div class="opt-t">卸载 Chart 包时自动清理 Categraf 设备 <span class="q" title="包括 DaemonSet 和 StatefulSet 上报的 Categraf；关闭后卸载时保留这些设备。">?</span></div>
+          </div>
+          <button type="button" class="sw on" data-sw="cleanupUninstall" aria-pressed="true" aria-label="卸载 Chart 包时自动清理 Categraf 设备"></button>
+        </div>
+      </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="drawer-ft">
+    <span class="note">改动会即时写入左侧配置</span>
+    <button type="button" class="btn" id="resetAdv">恢复默认</button>
+    <button type="button" class="btn primary" data-close-adv>完成</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  const DEF_OPT = {
+    appMetrics: true,
+    defaultJob: true,
+    extraJobs: false,
+    coreDns: true,
+    net: 'none',
+    controlPlane: false,
+    kubeProxy: true,
+    cadvisor: true,
+    hostNative: true
+  };
+  const DEF_RES = {
+    node: { rc: '200m', rm: '512Mi', lc: '2000m', lm: '2Gi' },
+    ksm:  { rc: '500m', rm: '512Mi', lc: '1000m', lm: '2Gi' },
+    ks:   { rc: '200m', rm: '256Mi', lc: '500m', lm: '1Gi' }
+  };
+  const DEF_VER = { categraf: '0.5.52', ksm: '2.19.1', operator: '0.0.7' };
+  const IMG = {
+    categraf: 'registry.flashcat.cloud/public/categraf_ent',
+    ksm: 'registry.flashcat.cloud/public/kube-state-metrics/kube-state-metrics',
+    operator: 'registry.flashcat.cloud/public/categraf-operator'
+  };
+  const registryName = () => String(S.registry || '').trim().replace(/\/+$/, '') || 'harbor.internal/flashcat';
+  const imageBase = kind => {
+    if(S.online) return IMG[kind];
+    const name = kind === 'operator' ? 'categraf-operator' : (kind === 'ksm' ? 'kube-state-metrics' : 'categraf_ent');
+    return registryName() + '/' + name;
+  };
+
+  /* 真实接口接入点（演示默认走内置回退）：
+     GET  {base}/api/n9e-plus/integrations/defaults -> {dat:{addresses:[{name,url}], registries:[...]}}
+     GET  {base}/api/n9e/busi-groups?limit=5000     -> {dat:[{id,name}]}
+     POST {base}/api/v1/categraf/verify              -> {status, checks:[{key,status,detail}]}
+     base 可用 window.CATEGRAF_DEMO_API_BASE 覆盖，例如 http://127.0.0.1:8080 */
+  const API_BASE = (typeof window.CATEGRAF_DEMO_API_BASE === 'string')
+    ? window.CATEGRAF_DEMO_API_BASE.replace(/\/$/, '')
+    : (location.protocol === 'file:' ? 'http://127.0.0.1:8790' : '');
+  const DEMO_GROUPS = [
+    { id: 'bg-core', name: '核心交易' },
+    { id: 'bg-data', name: '数据平台' },
+    { id: 'bg-infra', name: '基础架构' },
+    { id: 'bg-default', name: '默认业务组' }
+  ];
+  const DEMO_ADDRESSES = [
+    { name: 'default', url: 'http://1.100.1.10:15000' },
+    { name: '北京', url: 'http://1.100.1.10:15001' }
+  ];
+  const DEMO_REGISTRIES = ['harbor.exapmple.com/1', 'harbor.exapmple.com/2'];
+  let addrOptions = DEMO_ADDRESSES.slice();
+  let regOptions = DEMO_REGISTRIES.slice();
+  let apiMode = 'demo';      // demo | live，仅描述校验数据来源
+  let groupsLive = false;
+  let checking = false;
+  let lastVerify = null;
+
+  const S = {
+    tab: 'install',
+    online: true,
+    registry: 'harbor.exapmple.com/1',
+    registryCustom: false,
+    cluster: 'prod-k8s-01',
+    ns: 'flashcat',
+    env: 'prod',
+    envCustom: false,
+    gid: '',
+    addr: 'http://1.100.1.10:15000',
+    addrCustom: false,
+    rwPass: '',
+    interval: '15',
+    ds: true,
+    sts: true,
+    operator: true,
+    token: '',
+    cleanupUninstall: true,
+    deployKsm: true,
+    labels: { ds: true, sts: true, rows: [] },
+    versionOverride: false,
+    verCategraf: DEF_VER.categraf,
+    verKsm: DEF_VER.ksm,
+    verOp: DEF_VER.operator,
+    opt: Object.assign({}, DEF_OPT),
+    jobs: '',
+    res: JSON.parse(JSON.stringify(DEF_RES))
+  };
+
+  /* ---------------- 高亮 ---------------- */
+  function hlVal(raw){
+    let val = raw, com = '';
+    const ci = raw.indexOf(' #');
+    if(ci >= 0){ val = raw.slice(0, ci); com = raw.slice(ci); }
+    const re = /(&quot;.*?&quot;)|(&lt;[^&]*?&gt;)|(\btrue\b|\bfalse\b|\bnull\b)|(\b\d+(?:\.\d+)?(?:m|Mi|Gi|GiB)?\b)/g;
+    let h = esc(val).replace(re, (m, str, ph, bool) => {
+      if(str) return '<span class="tk-s">' + m + '</span>';
+      if(ph) return '<span class="tk-n">' + m + '</span>';
+      if(bool) return '<span class="tk-b">' + m + '</span>';
+      return '<span class="tk-n">' + m + '</span>';
+    });
+    if(com) h += '<span class="tk-c">' + esc(com) + '</span>';
+    return h;
+  }
+
+  function hlYaml(src){
+    return src.split('\n').map(line => {
+      if(/^\s*#/.test(line)) return '<span class="tk-c">' + esc(line) + '</span>';
+      const m = line.match(/^(\s*)([A-Za-z0-9_.-]+):(.*)$/);
+      if(!m) return esc(line);
+      return m[1] + '<span class="tk-k">' + esc(m[2]) + '</span>:' + hlVal(m[3]);
+    }).join('\n');
+  }
+
+  function hlShell(src){
+    return src.split('\n').map(line => {
+      if(!line.trim()) return '';
+      if(line.trim().startsWith('#')) return '<span class="tk-c">' + esc(line) + '</span>';
+      let h = esc(line);
+      h = h.replace(/(oci:\/\/[^\s\\]+|https?:\/\/[^\s\\]+)/g, '<span class="tk-s">$1</span>');
+      h = h.replace(/(^|\s)(--?[A-Za-z][\w-]*)/g, '$1<span class="tk-f">$2</span>');
+      h = h.replace(/^(\s*)(helm|kubectl)(\b)/, '$1<span class="tk-k">$2</span>$3');
+      return h;
+    }).join('\n');
+  }
+
+  /* ---------------- 生成 ---------------- */
+  const q = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  const pick = (v, fb) => (v && String(v).trim()) ? String(v).trim() : fb;
+  const verNum = (v, fb) => String(v || '').trim().replace(/^servicemap-v?/i, '').replace(/^v/i, '') || fb;
+
+  function resLines(g){
+    const r = S.res[g], d = DEF_RES[g];
+    return [
+      '  resources:',
+      '    requests:',
+      '      cpu: ' + pick(r.rc, d.rc),
+      '      memory: ' + pick(r.rm, d.rm),
+      '    limits:',
+      '      cpu: ' + pick(r.lc, d.lc),
+      '      memory: ' + pick(r.lm, d.lm)
+    ].join('\n');
+  }
+
+  function valuesYaml(){
+    const L = [];
+    const writeImages = S.versionOverride || !S.online;
+    L.push('categraf:');
+    L.push('  serverAddr: ' + q(S.addr));
+    if(S.gid.trim()) L.push('  heartbeatGid: ' + q(S.gid.trim()));
+    L.push('  clusterName: ' + q(S.cluster));
+    L.push('  env: ' + q(S.env));
+    L.push('  config:');
+    L.push('    interval: ' + S.interval);
+    L.push('  prometheus:');
+    L.push('    scrapeInterval: ' + S.interval);
+    L.push('  remoteWriteUser: "user001"');
+    L.push('  remoteWritePassword: ' + q(S.rwPass.trim()));
+    const customLabels = customLabelLines();
+    if(customLabels.length){
+      L.push('  customLabels:');
+      customLabels.forEach(pair => L.push('    ' + pair[0] + ': ' + q(pair[1])));
+    }
+    L.push('');
+
+    L.push('operator:');
+    L.push('  enabled: ' + S.operator);
+    if(S.operator){
+      if(writeImages) L.push('  image: ' + q(imageBase('operator') + ':' + verNum(S.verOp, DEF_VER.operator)));
+      L.push('  userToken: ' + q(S.token.trim() || '<FLASHCAT_USER_TOKEN>'));
+      L.push('  cleanup:');
+      L.push('    nodeCategraf: ' + S.cleanupUninstall);
+      L.push('    ksmCategraf: ' + S.cleanupUninstall);
+    }
+    L.push('');
+
+    L.push('kubeStateMetrics:');
+    L.push('  enabled: ' + (S.sts && S.deployKsm));
+    if(S.sts && S.deployKsm){
+      if(writeImages) L.push('  image: ' + q(imageBase('ksm') + ':v' + verNum(S.verKsm, DEF_VER.ksm)));
+      L.push(resLines('ks'));
+    }
+    L.push('');
+
+    L.push('ksmCategraf:');
+    L.push('  enabled: ' + S.sts);
+    if(S.sts){
+      if(writeImages) L.push('  image: ' + q(imageBase('categraf') + ':v' + verNum(S.verCategraf, DEF_VER.categraf)));
+      L.push('  replicas: 1');
+      L.push(resLines('ksm'));
+      L.push('  jobs:');
+      L.push('    kubeStateMetrics: ' + (S.deployKsm ? 'true' : 'false'));
+    }
+    L.push('');
+
+    L.push('nodeCategraf:');
+    L.push('  enabled: ' + S.ds);
+    if(S.ds){
+      if(writeImages) L.push('  image: ' + q(imageBase('categraf') + ':servicemap-v' + verNum(S.verCategraf, DEF_VER.categraf)));
+      L.push('  hostname: nodeName');
+      L.push(resLines('node'));
+      L.push('  inputs:');
+      L.push('    cadvisor: ' + S.opt.cadvisor);
+      L.push('    hostNative:');
+      L.push('      enabled: ' + S.opt.hostNative);
+    }
+    L.push('');
+
+    L.push('appMetrics:');
+    L.push('  enabled: ' + S.opt.appMetrics);
+    L.push('  # 总开关关闭时，以下任务不会渲染');
+    L.push('  defaultJob:');
+    L.push('    enabled: ' + (S.opt.appMetrics ? S.opt.defaultJob : false));
+    if(S.opt.appMetrics && S.opt.extraJobs && S.jobs.trim()){
+      L.push('  extraScrapeConfigs:');
+      S.jobs.trim().split('\n').forEach((line, i) => {
+        let l = line.replace(/\s+$/, '');
+        if(i === 0 && !/^\s*-/.test(l)) l = '- ' + l;
+        L.push('    ' + l);
+      });
+    } else {
+      L.push('  extraScrapeConfigs: []');
+    }
+    L.push('');
+
+    L.push('controlPlane:');
+    L.push('  enabled: ' + S.opt.controlPlane);
+    L.push('coreDns:');
+    L.push('  enabled: ' + S.opt.coreDns);
+    L.push('networkPlugin:');
+    L.push('  calico:');
+    L.push('    enabled: ' + (S.opt.net === 'calico' || S.opt.net === 'both'));
+    L.push('  cilium:');
+    L.push('    enabled: ' + (S.opt.net === 'cilium' || S.opt.net === 'both'));
+    L.push('kubeProxy:');
+    L.push('  enabled: ' + S.opt.kubeProxy);
+    return L.join('\n');
+  }
+
+  function customLabelLines(){
+    const map = new Map();
+    S.labels.rows.forEach((r, i) => {
+      if(labelError(i)) return;
+      const k = (r.k || '').trim(), v = (r.v || '').trim();
+      if(k && v) map.set(k, v);
+    });
+    return [...map.entries()];
+  }
+
+  function renderLabelRows(){
+    const box = $('#labelRows');
+    if(!box) return;
+    box.innerHTML = S.labels.rows.map((r, i) =>
+      '<div class="label-row" data-label-row="' + i + '">' +
+        '<div class="label-fields">' +
+          '<input data-field="k" value="' + esc(r.k) + '" placeholder="key" autocomplete="off" spellcheck="false" aria-label="标签 key">' +
+          '<span class="label-eq">=</span>' +
+          '<input data-field="v" value="' + esc(r.v) + '" placeholder="value" autocomplete="off" spellcheck="false" aria-label="标签 value">' +
+          '<button type="button" class="label-del" data-del-label="' + i + '" aria-label="删除标签">×</button>' +
+        '</div>' +
+        '<div class="label-err" data-label-err></div>' +
+      '</div>'
+    ).join('');
+    validateLabels();
+  }
+
+  const LABEL_RESERVED = { env:1, cluster:1, clusterName:1, categraf:1 };
+  function labelError(i){
+    const rows = S.labels.rows, r = rows[i] || {};
+    const k = (r.k || '').trim(), v = (r.v || '').trim();
+    if(!k && !v) return '';
+    if(!k) return '请填写 key';
+    if(!/^[A-Za-z0-9_.-]+$/.test(k)) return 'key 只能包含字母、数字、下划线、点和短横线';
+    if(LABEL_RESERVED[k]) return 'key 不能使用保留字 env / cluster / clusterName / categraf';
+    if(!v) return '请填写 value';
+    if(rows.some((o, j) => j !== i && (o.k || '').trim() === k)) return 'key 不能重复';
+    return '';
+  }
+  function validateLabels(){
+    const errs = [];
+    S.labels.rows.forEach((_, i) => {
+      const err = labelError(i);
+      const row = $('#labelRows [data-label-row="' + i + '"]');
+      if(row){
+        row.classList.toggle('has-err', !!err);
+        const box = row.querySelector('[data-label-err]');
+        if(box) box.textContent = err;
+      }
+      if(err) errs.push({ i, err });
+    });
+    return errs;
+  }
+
+  function nsName(){ return S.ns.trim() || 'flashcat'; }
+
+  function cmdText(){
+    const ns = nsName();
+    const L = [];
+    if(S.online){
+      L.push('# 通过 OCI 直接安装，无需 helm repo add');
+      L.push('helm upgrade --install categraf \\');
+      L.push('  oci://registry.flashcat.cloud/public/charts/categraf \\');
+      L.push('  --version 0.2.4 \\');
+      L.push('  -n ' + ns + ' --create-namespace \\');
+      L.push('  -f values.yaml');
+    } else {
+      L.push('# 离线安装：先把 categraf-0.2.4.tgz 传到集群');
+      L.push('helm upgrade --install categraf ./categraf-0.2.4.tgz \\');
+      L.push('  -n ' + ns + ' --create-namespace \\');
+      L.push('  -f values.yaml');
+    }
+    L.push('');
+    L.push('# 确认工作负载');
+    if(S.ds) L.push('kubectl -n ' + ns + ' rollout status ds/categraf');
+    if(S.sts){
+      L.push('kubectl -n ' + ns + ' rollout status sts/categraf-ksm');
+      if(S.deployKsm) L.push('kubectl -n ' + ns + ' rollout status deploy/categraf-kube-state-metrics');
+    }
+    if(S.operator) L.push('kubectl -n ' + ns + ' get deploy categraf-operator');
+    L.push('kubectl -n ' + ns + ' get pods -o wide');
+    return L.join('\n');
+  }
+
+  function uninstallText(){
+    const ns = nsName();
+    const hint = S.cleanupUninstall
+      ? '默认卸载会清理设备；--no-hooks 仅本次跳过，长期保留请关闭清理开关。'
+      : '清理开关已关闭，卸载将保留设备。';
+    const L = ['helm uninstall categraf -n ' + ns];
+    if(S.cleanupUninstall){
+      L.push('');
+      L.push('# 仅本次跳过 pre-delete 清理、保留设备：');
+      L.push('helm uninstall categraf -n ' + ns + ' --no-hooks');
+    }
+    L.push('');
+    L.push('# ' + hint);
+    return L.join('\n');
+  }
+
+  function syncText(){
+    const reg = registryName();
+    const c = verNum(S.verCategraf, DEF_VER.categraf);
+    const k = verNum(S.verKsm, DEF_VER.ksm);
+    const o = verNum(S.verOp, DEF_VER.operator);
+    const L = [];
+    L.push('# 在可联网机器执行');
+    L.push('# 1. 拉取 Chart 包');
+    L.push('helm pull oci://registry.flashcat.cloud/public/charts/categraf --version 0.2.4');
+    L.push('');
+    L.push('# 2. 同步镜像到内网仓库（docker pull / tag / push）');
+    L.push('export SRC=registry.flashcat.cloud/public');
+    L.push('export DST=' + reg);
+    L.push('docker login ${DST%%/*}');
+    const pairs = [];
+    if(S.ds) pairs.push(['categraf_ent:servicemap-v' + c, 'categraf_ent:servicemap-v' + c]);
+    if(S.sts){
+      pairs.push(['categraf_ent:v' + c, 'categraf_ent:v' + c]);
+      if(S.deployKsm) pairs.push(['kube-state-metrics/kube-state-metrics:v' + k, 'kube-state-metrics:v' + k]);
+    }
+    if(S.operator) pairs.push(['categraf-operator:' + o, 'categraf-operator:' + o]);
+    pairs.forEach((p, i) => {
+      L.push('');
+      L.push('docker pull $SRC/' + p[0]);
+      L.push('docker tag $SRC/' + p[0] + ' \\');
+      L.push('  $DST/' + p[1]);
+      L.push('docker push $DST/' + p[1]);
+    });
+    L.push('');
+    L.push('# 3. 把 categraf-0.2.4.tgz、values.yaml 带到内网集群');
+    return L.join('\n');
+  }
+
+  function debugText(){
+    const base = (API_BASE || S.addr.trim() || 'http://flashcat.internal:17000').replace(/\/$/, '');
+    const payload = JSON.stringify({
+      cluster: S.cluster.trim(), namespace: nsName(), address: S.addr.trim(),
+      interval: S.interval, daemonset: S.ds, statefulset: S.sts,
+      operator: S.operator, businessGroupId: S.gid || null
+    });
+    const L = [
+      '# 1. 直接查看校验接口原始返回',
+      'curl -sS -X POST ' + base + '/api/v1/categraf/verify \\',
+      "  -H 'Content-Type: application/json' \\",
+      "  -d '" + payload + "'",
+      '',
+      '# 2. 查设备心跳（按采集中心实际接口调整）',
+      "curl -sS '" + base + '/api/v1/devices?cluster=' + encodeURIComponent(S.cluster.trim()) + "'",
+      '',
+      '# 3. 查 target_up 指标（按实际查询地址调整）',
+      "curl -sS '" + base + "/prometheus/api/v1/query?query=target_up'"
+    ];
+    return L.join('\n');
+  }
+
+  function changedCount(){
+    let n = 0;
+    ['appMetrics','coreDns','controlPlane','kubeProxy','cadvisor','hostNative'].forEach(k => {
+      if(S.opt[k] !== DEF_OPT[k]) n++;
+    });
+    if(S.opt.net !== DEF_OPT.net) n++;
+    if(S.opt.appMetrics){
+      if(S.opt.defaultJob !== DEF_OPT.defaultJob) n++;
+      if(S.opt.extraJobs && S.jobs.trim()) n++;
+    }
+    ['node','ksm','ks'].forEach(g => {
+      if(['rc','rm','lc','lm'].some(f => S.res[g][f] !== DEF_RES[g][f])) n++;
+    });
+    if(S.versionOverride) n++;
+    if(!S.deployKsm) n++;
+    if(!S.labels.ds || !S.labels.sts) n++;
+    if(S.labels.rows.some(r => (r.k && r.k.trim()) || (r.v && r.v.trim()))) n++;
+    return n;
+  }
+
+  /* ---------------- 同步 UI ---------------- */
+  function syncForm(){
+    $$('[data-k]').forEach(el => {
+      const v = S[el.dataset.k];
+      if(v !== undefined && el.value !== String(v)) el.value = String(v);
+      if(el.value.trim()) el.classList.remove('invalid');
+    });
+    const addrSel = $('#addrSelect'), addrInp = $('#addr');
+    if(addrSel){
+      addrSel.value = S.addrCustom ? '__custom' : S.addr;
+      if(addrInp) addrInp.hidden = !S.addrCustom;
+    }
+    const regSel = $('#regSelect'), regInp = $('#registry');
+    if(regSel){
+      regSel.value = S.registryCustom ? '__custom' : S.registry;
+      if(regInp) regInp.hidden = !S.registryCustom;
+    }
+
+    const envSel = $('#env'), envInp = $('#envCustom');
+    const knownEnv = [...envSel.options].some(o => o.value === S.env && o.value !== '__custom');
+    envSel.value = S.envCustom || !knownEnv ? '__custom' : S.env;
+    envInp.hidden = !S.envCustom;
+    if(envInp.value !== S.env) envInp.value = S.env;
+
+    const dm = $('#deployMode');
+    const mode = S.online ? 'online' : 'offline';
+    if(dm.value !== mode) dm.value = mode;
+    $('#modeHint').textContent = S.online
+      ? '从 registry.flashcat.cloud 拉取 Chart 和镜像'
+      : '使用内网镜像，需提前同步 Chart 包与镜像';
+    $('#registryWrap').hidden = S.online;
+    $('#tokenWrap').hidden = !S.operator;
+    $$('[data-operator-only]').forEach(el => { el.hidden = !S.operator; });
+  }
+
+  function syncSwitches(){
+    $$('[data-sw]').forEach(btn => {
+      const k = btn.dataset.sw;
+      let on;
+      if(k === 'operator') on = S.operator;
+      else if(k === 'cleanupUninstall') on = S.cleanupUninstall;
+      else if(k === 'deployKsm') on = S.deployKsm;
+      else if(k === 'versionOverride') on = S.versionOverride;
+      else if(k.indexOf('opt.') === 0) on = S.opt[k.slice(4)];
+      btn.classList.toggle('on', !!on);
+      btn.setAttribute('aria-pressed', String(!!on));
+      if(k === 'opt.defaultJob' || k === 'opt.extraJobs'){
+        btn.disabled = !S.opt.appMetrics;
+      }
+    });
+  }
+
+  function syncModes(){
+    $$('.mode').forEach(btn => {
+      const on = btn.dataset.mode === 'ds' ? S.ds : S.sts;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  function syncAdvanced(){
+    const appOn = S.opt.appMetrics;
+    $('#appChild').classList.toggle('is-off', !appOn);
+    $('#appOffNote').hidden = appOn;
+    $('#appModeNote').hidden = S.sts;
+
+    const jobsOn = appOn && S.opt.extraJobs;
+    const jobs = $('#jobsInput');
+    jobs.hidden = !jobsOn;
+    jobs.disabled = !jobsOn;
+    if(jobs.value !== S.jobs) jobs.value = S.jobs;
+
+    const none = appOn && !S.opt.defaultJob && !(S.opt.extraJobs && S.jobs.trim());
+    $('#appWarn').hidden = !none;
+
+    $('#resNode').hidden = !S.ds;
+    $('#resKsm').hidden = !S.sts;
+    $('#resKs').hidden = !S.sts || !S.deployKsm;
+    $('#nodeOpts').hidden = !S.ds;
+    $('#ksmDeployOpt').hidden = !S.sts;
+    $$('[data-label]').forEach(btn => {
+      const on = btn.dataset.label === 'ds' ? S.labels.ds : S.labels.sts;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+
+    const net = $('[data-opt="net"]');
+    if(net.value !== S.opt.net) net.value = S.opt.net;
+
+    $('#verFields').hidden = !S.versionOverride;
+    $$('[data-ver]').forEach(inp => {
+      const v = S[inp.dataset.ver];
+      if(inp.value !== v) inp.value = v;
+    });
+    $('#verNoteText').textContent = S.versionOverride
+      ? '手动指定会覆盖 Chart 默认镜像；升级 Chart 时版本不会自动跟随。'
+      : 'Categraf ' + DEF_VER.categraf + ' · KSM ' + DEF_VER.ksm + ' · Operator ' + DEF_VER.operator + '';
+
+    $$('[data-res]').forEach(inp => {
+      const parts = inp.dataset.res.split('.');
+      const v = S.res[parts[0]][parts[1]];
+      if(inp.value !== v) inp.value = v;
+    });
+  }
+
+  /* ---------------- 接口适配 ---------------- */
+  async function apiRequest(path, opts){
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 1800);
+    try{
+      const res = await fetch(API_BASE + path, Object.assign({
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' }
+      }, opts || {}, { signal: ctl.signal }));
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function normalizeGroups(data){
+    const arr = Array.isArray(data) ? data
+      : ((data && (data.dat || data.items || data.groups || data.data)) || []);
+    return (Array.isArray(arr) ? arr : []).map(g => {
+      if(typeof g === 'string') return { id: g, name: g };
+      const id = g && (g.id || g.groupId || g.value || g.key);
+      const name = g && (g.name || g.title || g.label || g.id || g.groupId);
+      return id ? { id: String(id), name: String(name || id) } : null;
+    }).filter(Boolean);
+  }
+
+  function applyGroups(list, live){
+    groupsLive = !!live;
+    const sel = $('#gid');
+    let opts = '<option value="">不归档（留空）</option>';
+    opts += list.map(g => '<option value="' + esc(g.id) + '">' + esc(g.name) + ' · ' + esc(g.id) + '</option>').join('');
+    sel.innerHTML = opts;
+    if(S.gid && !list.some(g => g.id === S.gid)){
+      const o = document.createElement('option');
+      o.value = S.gid;
+      o.textContent = S.gid;
+      sel.appendChild(o);
+    }
+    sel.value = S.gid || '';
+    sel.disabled = false;
+    sel.setAttribute('aria-busy', 'false');
+    const hint = $('#gidHint');
+    hint.className = 'hint';
+    hint.textContent = '可选，Categraf 启动时会自动注册到该业务组。';
+  }
+
+  async function loadGroups(){
+    try{
+      const data = await apiRequest('/api/n9e/busi-groups?limit=5000');
+      const list = normalizeGroups(data);
+      if(!list.length) throw new Error('empty');
+      applyGroups(list, true);
+    }catch(err){
+      await sleep(260);
+      applyGroups(DEMO_GROUPS, false);
+    }
+  }
+
+  function renderAddrOptions(){
+    const sel = $('#addrSelect');
+    if(!sel) return;
+    sel.innerHTML = addrOptions.map(a =>
+      '<option value="' + esc(a.url) + '">' + esc(a.name) + ' · ' + esc(a.url) + '</option>'
+    ).join('') + '<option value="__custom">自定义…</option>';
+    sel.value = S.addrCustom ? '__custom' : S.addr;
+  }
+
+  function renderRegOptions(){
+    const sel = $('#regSelect');
+    if(!sel) return;
+    sel.innerHTML = regOptions.map(r =>
+      '<option value="' + esc(r) + '">' + esc(r) + '</option>'
+    ).join('') + '<option value="__custom">自定义…</option>';
+    sel.value = S.registryCustom ? '__custom' : S.registry;
+  }
+
+  function applyDefaults(addresses, registries, live){
+    const as = (addresses || []).filter(a => a && a.url).map(a => ({ name: a.name || '地址', url: String(a.url) }));
+    const rs = (registries || []).filter(Boolean).map(String);
+    if(as.length){
+      addrOptions = as;
+      if(S.addrCustom) { /* keep user-entered value */ }
+      else {
+        const hit = as.find(a => a.url === S.addr);
+        S.addr = hit ? hit.url : as[0].url;
+      }
+    }
+    if(rs.length){
+      regOptions = rs;
+      if(S.registryCustom) { /* keep user-entered value */ }
+      else {
+        S.registry = rs.includes(S.registry) ? S.registry : rs[0];
+      }
+    }
+    renderAddrOptions();
+    renderRegOptions();
+    const ah = $('#addrHint'), rh = $('#registryHint');
+    if(ah){
+      ah.className = 'hint';
+      ah.textContent = '可选择“默认参数管理”中设置的地址，也可自定义。';
+    }
+    if(rh){
+      rh.className = 'hint';
+      rh.textContent = '可选择“默认参数管理”中设置的镜像仓库，也可自定义。';
+    }
+    render();
+  }
+
+  async function loadDefaults(){
+    try{
+      const data = await apiRequest('/api/n9e-plus/integrations/defaults');
+      const d = (data && (data.dat || data.data)) || data || {};
+      const as = Array.isArray(d.addresses) ? d.addresses : [];
+      const rs = Array.isArray(d.registries) ? d.registries : [];
+      if(!as.length && !rs.length) throw new Error('empty');
+      applyDefaults(as, rs, true);
+    }catch(err){
+      applyDefaults(DEMO_ADDRESSES, DEMO_REGISTRIES, false);
+    }
+  }
+
+  function configIssues(){
+    const issues = [];
+    if(!S.cluster.trim()) issues.push('集群名称');
+    if(!S.ns.trim()) issues.push('命名空间');
+    if(!S.addr.trim()) issues.push('上报地址');
+    if(!S.interval) issues.push('采集间隔');
+    if(S.operator && !S.token.trim()) issues.push('API Token');
+    if(!S.ds && !S.sts) issues.push('采集模式');
+    return issues;
+  }
+
+  function updateVerifyContext(){
+    $('#vContext').textContent = (S.cluster.trim() || '—') + ' · ' + nsName() + ' · Kubernetes';
+  }
+
+  function updateSource(){
+    const el = $('#vSource');
+    const live = apiMode === 'live';
+    el.className = 'v-source ' + (live ? 'live' : 'demo');
+    el.textContent = live ? '接口校验' : '演示数据 · 未连接采集服务';
+    el.title = live ? '校验数据来自采集服务接口' : '未连接采集服务，当前展示演示结果';
+  }
+
+  function setVerifyStatus(kind, text){
+    $('#vStatus').className = 'v-status ' + kind;
+    $('#vStatusText').textContent = text;
+  }
+
+  function setBanner(kind, title, text){
+    const b = $('#vBanner');
+    b.classList.remove('warn', 'bad');
+    if(kind !== 'ok') b.classList.add(kind);
+    $('#vBannerTitle').textContent = title;
+    $('#vBannerText').textContent = text;
+    $('#vBannerIcon').innerHTML = '<use href="#' + (kind === 'ok' ? 'i-check' : (kind === 'bad' ? 'i-x' : 'i-alert')) + '"/>';
+    b.classList.add('show');
+  }
+
+  function resetChecks(){
+    $$('#vList .v-row').forEach(row => {
+      row.classList.remove('ok', 'checking', 'warn', 'fail');
+      row.querySelector('.v-dot').textContent = row.dataset.n;
+      row.querySelector('.v-pill').textContent = row.classList.contains('off') ? '未启用' : '待校验';
+    });
+    $('#vBanner').classList.remove('show', 'warn', 'bad');
+    const btn = $('#runCheck');
+    btn.disabled = false;
+    $('#runLabel').textContent = '开始校验';
+    $('#runIcon').classList.remove('spin');
+    lastVerify = null;
+  }
+
+  function syncVerify(){
+    if(checking) return;
+    const cluster = S.cluster.trim() || '—';
+    $('#vDeviceDesc').textContent = '集群 ' + cluster + ' 的设备已注册，心跳正常';
+    const scope = S.ds && S.sts ? 'Categraf/KSM' : (S.ds ? 'Categraf' : 'KSM');
+    $('#vMetricsDesc').textContent = 'target_up=1，' + scope + ' 指标可查询';
+
+    $('#debugPre').innerHTML = hlShell(debugText());
+    resetChecks();
+    updateVerifyContext();
+    updateSource();
+
+    const issues = configIssues();
+    if(issues.length){
+      setVerifyStatus('warn', '部分配置缺失');
+      $('#vIntro').textContent = '接口自动判断：缺少 ' + issues.join('、') + '；补全后可开始校验。';
+    } else {
+      setVerifyStatus('idle', '配置完整 · 待校验');
+      $('#vIntro').textContent = '配置状态由接口自动判断；点击“开始校验”拉取 Categraf 心跳与指标入库结果。';
+    }
+  }
+
+  function syncValuesCue(){
+    const pre = $('#valuesPre');
+    const box = pre.closest('.code');
+    if(!box) return;
+    const more = pre.scrollHeight - pre.clientHeight > 2;
+    box.classList.toggle('scrollable', more);
+    box.classList.toggle('at-bottom', !more || pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 2);
+  }
+
+  function render(){
+    const yaml = valuesYaml();
+    $('#valuesPre').innerHTML = hlYaml(yaml);
+    $('#valuesMeta').textContent = 'yaml · ' + yaml.split('\n').length + ' 行';
+    requestAnimationFrame(syncValuesCue);
+    $('#cmdPre').innerHTML = hlShell(cmdText());
+    $('#uninstallPre').innerHTML = hlShell(uninstallText());
+    $('#offlineSec').hidden = S.online;
+    $('#deployNum').textContent = S.online ? '2' : '3';
+    if(!S.online) $('#syncPre').innerHTML = hlShell(syncText());
+    const n = changedCount();
+    $('#advCnt').textContent = n ? '· ' + n + ' 项已改' : '· 默认';
+    $('#advBtn').classList.toggle('dirty', n > 0);
+    syncForm();
+    syncSwitches();
+    syncModes();
+    syncAdvanced();
+  }
+
+  /* ---------------- toast ---------------- */
+  let toastTimer = null;
+  function toast(msg){
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  async function copyText(text, label){
+    try{
+      await navigator.clipboard.writeText(text);
+    }catch(err){
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      ta.remove();
+    }
+    toast(label + ' 已复制');
+  }
+
+  function validate(){
+    const labelErrs = validateLabels();
+    if(labelErrs.length){
+      toast('自定义标签：' + labelErrs[0].err);
+      return false;
+    }
+    const bad = [];
+    [['cluster','集群名称'], ['ns','命名空间'], ['addr','上报地址']].forEach(pair => {
+      const k = pair[0], label = pair[1];
+      const el = $('[data-k="' + k + '"]');
+      const ok = !!String(S[k]).trim();
+      el.classList.toggle('invalid', !ok);
+      if(!ok) bad.push(label);
+    });
+    if(!S.online){
+      const el = $('[data-k="registry"]');
+      const ok = !!String(S.registry || '').trim();
+      el.classList.toggle('invalid', !ok);
+      if(!ok) bad.push('内网镜像仓库');
+    }
+    if(!S.ds && !S.sts) bad.push('采集模式');
+    if(bad.length){
+      toast('请补全：' + bad.join('、'));
+      return false;
+    }
+    return true;
+  }
+
+  /* ---------------- 抽屉 ---------------- */
+  function openAdv(){
+    $('#drawer').setAttribute('aria-hidden', 'false');
+    document.body.classList.add('adv-open');
+    setTimeout(() => { const b = $('[data-close-adv]'); if(b) b.focus(); }, 80);
+  }
+  function closeAdv(){
+    $('#drawer').setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('adv-open');
+    const b = $('#advBtn'); if(b) b.focus();
+  }
+
+  /* ---------------- 校验 ---------------- */
+  function normCheckStatus(s){
+    const v = String(s || '').toLowerCase();
+    if(['ok', 'pass', 'passed', 'success', 'healthy', 'up'].indexOf(v) >= 0) return 'ok';
+    if(['fail', 'failed', 'error', 'down', 'unhealthy'].indexOf(v) >= 0) return 'fail';
+    if(['skip', 'skipped', 'off', 'disabled', 'na', 'n/a'].indexOf(v) >= 0) return 'skip';
+    return 'warn';
+  }
+
+  function normalizeVerify(data){
+    const src = (data && (data.checks || data.items)) || [];
+    const byKey = {};
+    (Array.isArray(src) ? src : []).forEach(c => {
+      if(!c) return;
+      const key = String(c.key || c.id || c.name || '');
+      if(key) byKey[key] = c;
+    });
+    const checks = ['device', 'metrics'].map(key => {
+      const c = byKey[key] || {};
+      return {
+        key: key,
+        status: normCheckStatus(c.status),
+        detail: String(c.detail || c.message || '')
+      };
+    });
+    let status = String((data && data.status) || '').toLowerCase();
+    if(status === 'partial' || status === 'warn' || status === 'warning') status = 'warn';
+    else if(status === 'ok' || status === 'pass' || status === 'success') status = 'ok';
+    else if(status === 'fail' || status === 'error') status = 'bad';
+    else {
+      const active = checks.filter(c => c.status !== 'skip');
+      status = active.length && active.every(c => c.status === 'ok')
+        ? 'ok' : (active.some(c => c.status === 'fail') ? 'bad' : 'warn');
+    }
+    return {
+      status: status,
+      summary: String((data && data.summary) || ''),
+      checks: checks,
+      config: false
+    };
+  }
+
+  async function mockVerify(){
+    await sleep(520);
+    const issues = configIssues();
+    const partial = issues.length > 0;
+    const cluster = S.cluster.trim() || '—';
+    const scope = S.ds && S.sts ? 'Categraf/KSM' : (S.ds ? 'Categraf' : 'KSM');
+    const checks = [
+      { key: 'device', status: partial ? 'warn' : 'ok',
+        detail: partial ? '配置不完整，无法查询设备心跳' : '集群 ' + cluster + ' 的设备已注册，心跳正常' },
+      { key: 'metrics', status: partial ? 'warn' : 'ok',
+        detail: partial ? '配置不完整，未查询指标' : 'target_up=1，' + scope + ' 指标可查询' }
+    ];
+    return {
+      status: partial ? 'warn' : 'ok',
+      summary: partial ? ('缺少 ' + issues.join('、')) : '',
+      checks: checks,
+      config: partial
+    };
+  }
+
+  function applyVerify(res){
+    const checks = res.checks || [];
+    $$('#vList .v-row').forEach(row => {
+      const c = checks.filter(x => x.key === row.dataset.check)[0] || { status: 'skip' };
+      row.classList.remove('ok', 'checking', 'warn', 'fail');
+      if(row.classList.contains('off') || c.status === 'skip'){
+        row.classList.add('off');
+        row.querySelector('.v-dot').textContent = row.dataset.n;
+        row.querySelector('.v-pill').textContent = '未启用';
+        return;
+      }
+      if(c.status === 'ok'){
+        row.classList.add('ok');
+        row.querySelector('.v-dot').innerHTML = '<svg><use href="#i-check"/></svg>';
+        row.querySelector('.v-pill').textContent = '通过';
+      } else if(c.status === 'fail'){
+        row.classList.add('fail');
+        row.querySelector('.v-dot').innerHTML = '<svg><use href="#i-x"/></svg>';
+        row.querySelector('.v-pill').textContent = '异常';
+      } else {
+        row.classList.add('warn');
+        row.querySelector('.v-dot').innerHTML = '<svg><use href="#i-alert"/></svg>';
+        row.querySelector('.v-pill').textContent = '待确认';
+      }
+      if(c.detail){
+        const d = row.querySelector('.v-d');
+        if(d) d.textContent = c.detail;
+      }
+    });
+
+    const active = checks.filter(c => c.status !== 'skip');
+    const passed = active.filter(c => c.status === 'ok').length;
+    const failed = active.filter(c => c.status === 'fail').length;
+    if(res.status === 'ok'){
+      setVerifyStatus('ok', '校验通过');
+      setBanner('ok', '接入校验通过', '集群 ' + (S.cluster.trim() || '—') + ' 的 ' + passed + ' 项检查全部通过。');
+    } else if(res.status === 'bad'){
+      setVerifyStatus('bad', '校验未通过');
+      setBanner('bad', '接入校验未通过', '有 ' + failed + ' 项检查异常，请按排查命令逐项确认。');
+    } else {
+      setVerifyStatus('warn', res.config ? '部分配置缺失' : '部分检查未通过');
+      setBanner('warn', res.config ? '配置不完整，未执行校验' : '接入校验未完全通过',
+        (res.summary || '请补全配置后重新校验。') + (res.summary ? '。' : ''));
+    }
+  }
+
+  async function runChecks(){
+    if(checking) return;
+    checking = true;
+    const btn = $('#runCheck');
+    btn.disabled = true;
+    $('#runLabel').textContent = '校验中…';
+    $('#runIcon').classList.add('spin');
+    $('#vBanner').classList.remove('show', 'warn', 'bad');
+    setVerifyStatus('checking', '正在校验…');
+    const rows = $$('#vList .v-row:not(.off)');
+    rows.forEach(row => {
+      row.classList.remove('ok', 'warn', 'fail');
+      row.classList.add('checking');
+      row.querySelector('.v-pill').textContent = '校验中…';
+    });
+
+    const started = Date.now();
+    let res;
+    try{
+      const data = await apiRequest('/api/v1/categraf/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          cluster: S.cluster.trim(), namespace: nsName(), address: S.addr.trim(),
+          interval: S.interval, daemonset: S.ds, statefulset: S.sts,
+          operator: S.operator, businessGroupId: S.gid || null
+        })
+      });
+      res = normalizeVerify(data);
+      apiMode = 'live';
+    }catch(err){
+      apiMode = 'demo';
+      res = await mockVerify();
+    }
+
+    const wait = 700 - (Date.now() - started);
+    if(wait > 0) await sleep(wait);
+    lastVerify = res;
+    rows.forEach(row => row.classList.remove('checking'));
+    applyVerify(res);
+    updateSource();
+    btn.disabled = false;
+    $('#runLabel').textContent = '重新校验';
+    $('#runIcon').classList.remove('spin');
+    checking = false;
+  }
+
+  /* ---------------- 事件 ---------------- */
+  $('#tabInstall').addEventListener('click', () => setTab('install'));
+
+  function setTab(tab){
+    S.tab = 'install';
+    $('#tabInstall').classList.add('on');
+    $('#tabInstall').setAttribute('aria-selected', 'true');
+    $('#view-install').hidden = false;
+  }
+
+  $('.form').addEventListener('input', e => {
+    const el = e.target;
+    if(el.id === 'envCustom'){
+      S.envCustom = true;
+      S.env = el.value;
+      render();
+      return;
+    }
+    if(el.matches('[data-k]')){
+      S[el.dataset.k] = el.value;
+      render();
+    }
+  });
+
+  $('.form').addEventListener('change', e => {
+    const el = e.target;
+    if(el.id === 'env'){
+      if(el.value === '__custom'){
+        if(!S.envCustom) S.env = '';
+        S.envCustom = true;
+        render();
+        $('#envCustom').focus();
+      } else {
+        S.envCustom = false;
+        S.env = el.value;
+        render();
+      }
+      return;
+    }
+    if(el.id === 'deployMode'){
+      S.online = el.value === 'online';
+      render();
+      return;
+    }
+    if(el.matches('[data-k]')){
+      S[el.dataset.k] = el.value;
+      render();
+    }
+  });
+
+  document.addEventListener('click', e => {
+    const acc = e.target.closest('[data-acc-toggle]');
+    if(acc){
+      const wasOpen = acc.getAttribute('aria-expanded') === 'true';
+      $$('[data-acc-toggle]').forEach(btn => {
+        btn.setAttribute('aria-expanded', 'false');
+        btn.classList.remove('open');
+        const body = document.getElementById(btn.getAttribute('aria-controls'));
+        if(body) body.hidden = true;
+      });
+      if(!wasOpen){
+        acc.setAttribute('aria-expanded', 'true');
+        acc.classList.add('open');
+        const body = document.getElementById(acc.getAttribute('aria-controls'));
+        if(body) body.hidden = false;
+      }
+      return;
+    }
+
+    const sw = e.target.closest('[data-sw]');
+    if(sw && !sw.disabled){
+      const k = sw.dataset.sw;
+      if(k === 'operator') S.operator = !S.operator;
+      else if(k === 'cleanupUninstall') S.cleanupUninstall = !S.cleanupUninstall;
+      else if(k === 'deployKsm') S.deployKsm = !S.deployKsm;
+      else if(k === 'versionOverride') S.versionOverride = !S.versionOverride;
+      else if(k.indexOf('opt.') === 0){
+        const key = k.slice(4);
+        if(!S.opt.appMetrics && (key === 'defaultJob' || key === 'extraJobs')) return;
+        S.opt[key] = !S.opt[key];
+        if(key === 'extraJobs' && S.opt.extraJobs){
+          render();
+          setTimeout(() => { const j = $('#jobsInput'); if(j) j.focus(); }, 40);
+          return;
+        }
+      }
+      render();
+      return;
+    }
+
+    const delLabel = e.target.closest('[data-del-label]');
+    if(delLabel){
+      S.labels.rows.splice(+delLabel.dataset.delLabel, 1);
+      renderLabelRows();
+      render();
+      return;
+    }
+
+    const labelSw = e.target.closest('[data-label]');
+    if(labelSw){
+      if(labelSw.dataset.label === 'ds') S.labels.ds = !S.labels.ds;
+      else S.labels.sts = !S.labels.sts;
+      render();
+      return;
+    }
+
+    const copy = e.target.closest('[data-copy]');
+    if(copy){
+      const kind = copy.dataset.copy;
+      if(kind === 'values'){
+        if(validate()) copyText(valuesYaml(), 'values.yaml');
+      } else if(kind === 'cmd'){
+        if(validate()) copyText(cmdText(), '部署命令');
+      } else if(kind === 'debug'){
+        copyText(debugText(), '排查命令');
+      } else if(kind === 'sync'){
+        copyText(syncText(), '同步命令');
+      } else if(kind === 'uninstall'){
+        copyText(uninstallText(), '卸载命令');
+      }
+      return;
+    }
+  });
+
+  $$('.mode').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.mode;
+      const enabled = key === 'ds' ? S.ds : S.sts;
+      if(enabled && !(S.ds && S.sts)){
+        toast('至少保留一种采集模式');
+        return;
+      }
+      if(key === 'ds') S.ds = !S.ds;
+      else S.sts = !S.sts;
+      render();
+    });
+  });
+
+  $$('[data-agent]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if(btn.classList.contains('active')) return;
+      toast(btn.dataset.agent === 'apm'
+        ? '应用性能分析接入为独立流程，本 Demo 暂未展开'
+        : '日志接入为独立流程，本 Demo 暂未展开');
+    });
+  });
+
+  $$('[data-demo]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      toast('演示环境：该入口未接入');
+    });
+  });
+
+  $('#advBtn').addEventListener('click', () => { render(); openAdv(); });
+  $('#scrim').addEventListener('click', closeAdv);
+  $$('[data-close-adv]').forEach(b => b.addEventListener('click', closeAdv));
+
+  document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if(document.body.classList.contains('adv-open')) closeAdv();
+  });
+
+  $('#addrSelect').addEventListener('change', e => {
+    const v = e.target.value;
+    if(v === '__custom'){
+      S.addrCustom = true;
+      render();
+      $('#addr').focus();
+    } else {
+      S.addr = v;
+      S.addrCustom = false;
+      render();
+    }
+  });
+
+  $('#regSelect').addEventListener('change', e => {
+    const v = e.target.value;
+    if(v === '__custom'){
+      S.registryCustom = true;
+      render();
+      $('#registry').focus();
+    } else {
+      S.registry = v;
+      S.registryCustom = false;
+      render();
+    }
+  });
+
+  // 高级配置输入
+  $('[data-opt="net"]').addEventListener('change', e => {
+    S.opt.net = e.target.value;
+    render();
+  });
+
+  document.addEventListener('input', e => {
+    const res = e.target.closest('[data-res]');
+    if(res){
+      const parts = res.dataset.res.split('.');
+      S.res[parts[0]][parts[1]] = res.value;
+      render();
+      return;
+    }
+    const ver = e.target.closest('[data-ver]');
+    if(ver){
+      S[ver.dataset.ver] = ver.value;
+      render();
+      return;
+    }
+    if(e.target.id === 'jobsInput'){
+      S.jobs = e.target.value;
+      render();
+      return;
+    }
+    const labelRow = e.target.closest('#labelRows [data-label-row]');
+    if(labelRow){
+      const row = S.labels.rows[+labelRow.dataset.labelRow];
+      if(row) row[e.target.dataset.field] = e.target.value;
+      validateLabels();
+      render();
+      return;
+    }
+  });
+
+  $('#resetAdv').addEventListener('click', () => {
+    S.opt = Object.assign({}, DEF_OPT);
+    S.jobs = '';
+    S.res = JSON.parse(JSON.stringify(DEF_RES));
+    S.versionOverride = false;
+    S.deployKsm = true;
+    S.cleanupUninstall = true;
+    S.labels = { ds: true, sts: true, rows: [] };
+    S.verCategraf = DEF_VER.categraf;
+    S.verKsm = DEF_VER.ksm;
+    S.verOp = DEF_VER.operator;
+    renderLabelRows();
+    render();
+    toast('高级配置已恢复默认');
+  });
+
+  $('#addLabel').addEventListener('click', () => {
+    S.labels.rows.push({ k: '', v: '' });
+    renderLabelRows();
+    render();
+    const keys = $$('#labelRows .label-row input[data-field="k"]');
+    if(keys.length) keys[keys.length - 1].focus();
+  });
+
+
+  $('#valuesPre').addEventListener('scroll', syncValuesCue, { passive: true });
+
+  function compactAdvancedNotes(){
+    $$('#drawer .opt').forEach(opt => {
+      const row = opt.querySelector(':scope > .opt-row');
+      if(!row) return;
+      const d = row.querySelector('.opt-txt > .opt-d');
+      if(!d) return;
+      const title = row.querySelector('.opt-t');
+      const text = d.textContent.replace(/\s+/g, ' ').trim();
+      d.remove();
+      if(!text || !title) return;
+      if(title.querySelector('.q')) return;
+      const q = document.createElement('span');
+      q.className = 'q';
+      q.textContent = '?';
+      q.dataset.tip = text;
+      q.tabIndex = 0;
+      q.setAttribute('aria-label', text);
+      title.appendChild(q);
+    });
+  }
+
+  /* ---------------- init ---------------- */
+  const USE_COMPACT_NOTES = new URLSearchParams(location.search).get('tips') === '1';
+  if(USE_COMPACT_NOTES) compactAdvancedNotes();
+  document.querySelectorAll('.q[title]').forEach(el => {
+    el.dataset.tip = el.title;
+    el.removeAttribute('title');
+    el.tabIndex = 0;
+    el.setAttribute('aria-label', el.dataset.tip);
+  });
+  setTab('install');
+  renderAddrOptions();
+  renderRegOptions();
+  renderLabelRows();
+  render();
+  loadGroups();
+  loadDefaults();
+})();
+</script>
+</body>
+</html>
